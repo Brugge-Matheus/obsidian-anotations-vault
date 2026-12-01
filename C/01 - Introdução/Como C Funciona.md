@@ -180,12 +180,12 @@ O resultado impresso é o mesmo (`Ola, 5`), mas o **código gerado** é totalmen
 
 O padrão classifica o que um programa pode fazer:
 
-| Categoria | Significado | Exemplo |
-|---|---|---|
-| **Bem definido** | O padrão determina o resultado | `2 + 3` → `5` |
-| **Dependente de implementação** | Varia entre compiladores/plataformas, mas **deve ser documentado** | Tamanho de `int`, `long` |
-| **Não especificado** | Há várias opções válidas; o compilador não precisa documentar | Ordem de avaliação dos argumentos de uma função |
-| **Indefinido (UB)** | **Qualquer coisa** pode acontecer: travar, "funcionar", dar lixo, ser otimizado de modo inesperado | Acessar `arr[10]` num array de 5; overflow de `int` com sinal; usar ponteiro liberado |
+| Categoria                       | Significado                                                                                        | Exemplo                                                                               |
+| ------------------------------- | -------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| **Bem definido**                | O padrão determina o resultado                                                                     | `2 + 3` → `5`                                                                         |
+| **Dependente de implementação** | Varia entre compiladores/plataformas, mas **deve ser documentado**                                 | Tamanho de `int`, `long`                                                              |
+| **Não especificado**            | Há várias opções válidas; o compilador não precisa documentar                                      | Ordem de avaliação dos argumentos de uma função                                       |
+| **Indefinido (UB)**             | **Qualquer coisa** pode acontecer: travar, "funcionar", dar lixo, ser otimizado de modo inesperado | Acessar `arr[10]` num array de 5; overflow de `int` com sinal; usar ponteiro liberado |
 
 > ⚠️ **Comportamento indefinido** é o conceito mais importante para entender C **com seriedade**. O compilador **assume que UB nunca acontece** e otimiza com base nisso — por isso um programa com UB pode funcionar em `-O0` e quebrar em `-O2`. Terá nota própria em *Comportamento Indefinido*.
 

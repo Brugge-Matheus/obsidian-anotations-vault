@@ -29,7 +29,7 @@ Os dois primeiros usam ponteiros de **dados**. O terceiro é diferente e é o qu
 
 # 📥 Ponteiros como parâmetros: os padrões
 
-A mecânica (por valor, passar o endereço para alterar o original) está em [[Ponteiros em C]]. Aqui os **padrões de uso**:
+A mecânica (por valor, passar o endereço para alterar o original) está em [[Ponteiros em C]]. Aqui os **padrões de uso**:      
 
 | Padrão | Assinatura típica | Convenção |
 |---|---|---|

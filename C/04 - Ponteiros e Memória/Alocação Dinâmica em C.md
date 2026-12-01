@@ -4,7 +4,7 @@ tags:
   - c/memoria
 source: "Padrão ISO C (C17/C23: <stdlib.h> malloc, calloc, realloc, free); glibc (malloc_usable_size); experimentos com gcc 13.3, strace e ulimit em Linux x86-64"
 ---
-# Alocação Dinâmica em C
+i# Alocação Dinâmica em C
 
 📚 **Referência:** Padrão ISO C (C17/C23), `<stdlib.h>` e experimentos reais com `gcc` 13.3, `strace` e `ulimit` | Anterior: [[Funções e Ponteiros em C]] | Próxima: [[Stack vs Heap em C]] | Compare com [[Memória e Escape Analysis]] e [[Garbage Collector]] (Go)
 
@@ -16,12 +16,12 @@ source: "Padrão ISO C (C17/C23: <stdlib.h> malloc, calloc, realloc, free); glib
 
 Até aqui, toda memória vinha de **variáveis declaradas**: o tamanho era fixo na compilação ([[Arrays em C]]) e o objeto **morria ao fim do escopo** ([[Sintaxe, Blocos e Escopo em C]]). Isso não basta quando:
 
-| Necessidade | Por que o array comum falha |
-|---|---|
+| Necessidade                                                                     | Por que o array comum falha                          |
+| ------------------------------------------------------------------------------- | ---------------------------------------------------- |
 | O tamanho só é conhecido **em tempo de execução** (ler *n* itens de um arquivo) | tamanho fixo; um VLA vive na pilha ([[Arrays em C]]) |
-| O dado deve **sobreviver** à função que o criou | variável local some no `return` ([[Funções em C]]) |
-| O dado é **grande** | a pilha tem só **8 MiB** ([[Recursão em C]]) |
-| A quantidade **cresce** durante o programa (lista, vetor) | não se redimensiona um array |
+| O dado deve **sobreviver** à função que o criou                                 | variável local some no `return` ([[Funções em C]])   |
+| O dado é **grande**                                                             | a pilha tem só **8 MiB** ([[Recursão em C]])         |
+| A quantidade **cresce** durante o programa (lista, vetor)                       | não se redimensiona um array                         |
 
 A solução é pedir memória ao sistema **durante a execução**, numa região chamada ***heap***, e **devolvê-la** quando não for mais necessária. Em C isso é **manual**: **você** decide quando alocar e quando liberar (em Go quem libera é o coletor de lixo, [[Garbage Collector]]). A comparação entre *heap* e pilha é o tema da próxima nota.
 
@@ -35,7 +35,7 @@ Pense num **guarda-volumes**. Você chega e **pede um armário** com um certo ta
    malloc(n)              uso                    free(p)
  ┌───────────┐       ┌───────────────┐       ┌────────────┐
  │  PEDIDO   │ ────► │  EM USO       │ ────► │  LIBERADO  │ ────►  NÃO usar mais!
- │ (p = bloco)│       │ (ler/escrever)│       │ (p pendurado)│        (p = NULL)
+ │(p = bloco)│       │ (ler/escrever)│       │(p pendurado)│        (p = NULL)
  └───────────┘       └───────────────┘       └────────────┘
    testar NULL        dentro de 0..n-1         uma única vez
 ```
@@ -101,12 +101,12 @@ char *junta(const char *a, const char *b) {
 
 # 🧰 As quatro funções de `<stdlib.h>`
 
-| Função | Faz | Conteúdo inicial |
-|---|---|---|
-| `malloc(n)` | reserva **`n` bytes** | **indeterminado** (lixo) |
-| `calloc(qtd, tam)` | reserva `qtd × tam` bytes | **zerado** |
-| `realloc(p, n)` | **redimensiona** o bloco de `p` para `n` bytes | o conteúdo antigo é **preservado** |
-| `free(p)` | **devolve** o bloco | — |
+| Função             | Faz                                            | Conteúdo inicial                   |
+| ------------------ | ---------------------------------------------- | ---------------------------------- |
+| `malloc(n)`        | reserva **`n` bytes**                          | **indeterminado** (lixo)           |
+| `calloc(qtd, tam)` | reserva `qtd × tam` bytes                      | **zerado**                         |
+| `realloc(p, n)`    | **redimensiona** o bloco de `p` para `n` bytes | o conteúdo antigo é **preservado** |
+| `free(p)`          | **devolve** o bloco                            | —                                  |
 
 As três primeiras devolvem **`void *`** (que converte sozinho para qualquer ponteiro em C, [[Ponteiros em C]]) ou **`NULL`** se **não houver memória**.
 
@@ -252,16 +252,6 @@ Os dois funcionaram (`m[2][3] = 7` e `flat[2*col+3] = 7`). O **bloco único** é
 | `sizeof` do ponteiro | `sizeof v` esperando o tamanho do bloco | 8 | guardar o `n` |
 
 Todos estes erros foram reproduzidos em [[Erros Clássicos de Memória em C]] com as ferramentas de detecção.
-
----
-
-# 🧪 Para praticar
-
-1. Leia `n` e aloque um array de `n` **`double`**; leia os valores, ache o **maior** e imprima; libere.
-2. Escreva `int *copia_array(const int *v, size_t n)` que devolve uma **cópia** na *heap* (ou `NULL`), e faça o `main` liberar.
-3. Escreva `char *maiuscula_copia(const char *s)` que devolve uma **cópia em maiúsculas** na *heap* (use `toupper` com `(unsigned char)`).
-4. Faça um **vetor que cresce**: comece com capacidade 2 e use `realloc` (com `tmp`) para **dobrar** a capacidade a cada vez que enche, lendo números até o usuário digitar `0`.
-5. Rode o programa do exercício 4 com `-fsanitize=address,undefined` e com `valgrind --leak-check=full`: sem erros e sem vazamentos?
 
 ---
 

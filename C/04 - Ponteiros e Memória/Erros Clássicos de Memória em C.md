@@ -261,16 +261,6 @@ Sem ferramentas, o programa original **rodou até o fim sem nenhuma mensagem** (
 
 ---
 
-# 🧪 Para praticar
-
-1. Reproduza cada um dos oito erros desta nota em um arquivo pequeno e compile com `-fsanitize=address,undefined`. Para cada um, identifique no relatório as linhas do **uso**, do **`free`** e do **`malloc`**.
-2. Escreva uma função com **três saídas antecipadas** (`return` no meio) depois de dois `malloc`, e depois reescreva com o padrão **`goto fim;`** de limpeza único.
-3. Reescreva `copia_nome` de duas formas seguras: com `strdup` e com `snprintf`.
-4. Escreva um programa com um **vazamento** dentro de um laço (um `malloc` por volta, sem `free`) e use `valgrind --leak-check=full` para ver o total perdido. Quantos bytes foram perdidos?
-5. Pegue um programa de uma nota anterior (por exemplo, a lista de nomes de [[Strings em C]]) e rode-o sob ASan + UBSan: apareceu algum aviso que você não esperava?
-
----
-
 # ✅ Resumo do Conceito
 
 - Erros de memória em C são **UB** e **silenciosos**: o programa pode "funcionar" e falhar só depois, em outro lugar; são grande fonte de falhas de segurança
