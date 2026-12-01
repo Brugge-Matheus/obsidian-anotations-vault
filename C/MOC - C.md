@@ -7,7 +7,7 @@ tags:
 # C — Mapa de Conteúdo
 
 > **Versão de referência:** C23 (ISO/IEC 9899:2024). Diferenças para C99/C11 serão destacadas quando importarem.
-> **Status:** em andamento 🔄 — módulos 01 (Introdução) e 02 (Fundamentos) completos ✅ · módulo 03 (Arrays, Strings e Funções) completo ✅ · módulo 04 (Ponteiros e Memória) completo ✅
+> **Status:** em andamento 🔄 — módulos 01 (Introdução) e 02 (Fundamentos) completos ✅ · módulo 03 (Arrays, Strings e Funções) completo ✅ · módulo 04 (Ponteiros e Memória) completo ✅ · módulo 05 (Tipos Compostos) completo ✅
 
 ---
 
@@ -59,11 +59,11 @@ tags:
 
 | #   | Nota                       | Em uma linha                                               | Status |
 | --- | -------------------------- | ---------------------------------------------------------- | ------ |
-| 25  | Structs                    | Campos, inicialização, passagem por valor × ponteiro      | ⏳      |
-| 26  | Alinhamento e Padding      | Por que `sizeof(struct)` é maior que a soma dos campos    | ⏳      |
-| 27  | Unions                     | Mesma memória, vários tipos; *type punning*                | ⏳      |
-| 28  | Enums e `typedef`          | Constantes nomeadas, apelidos de tipos                     | ⏳      |
-| 29  | Campos de Bits e Máscaras  | *Bitfields*, operadores bit a bit, registradores de hardware | ⏳      |
+| 25  | [[Structs em C]]           | Campos, inicialização, cópia, valor × ponteiro, `->`, listas | ✅      |
+| 26  | [[Alinhamento e Padding em C]] | Por que `sizeof(struct)` > soma dos campos; `offsetof`, `packed` | ✅      |
+| 27  | [[Unions em C]]            | Mesma memória, vários tipos; *tagged union*, *type punning*, *endianness* | ✅      |
+| 28  | [[Enums e typedef em C]]   | Constantes nomeadas, flags, apelidos de tipos, tipo opaco  | ✅      |
+| 29  | [[Campos de Bits e Máscaras em C]] | *Bit-fields*, máscaras e *shifts*, protocolos, `volatile` e registradores | ✅      |
 
 ## 06 · Pré-processador e Modularização
 

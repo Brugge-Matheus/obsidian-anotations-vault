@@ -160,7 +160,7 @@ Uma **máscara** é um valor com `1` apenas nos bits de interesse. Com `n` sendo
 | **Inverter** (*toggle*) | `reg ^= (1u << n);` | bit 5 → `0x21` |
 | **Testar** | `(reg >> n) & 1u` | bit 5 → `1`; bit 3 → `0` |
 
-É a base da programação de **registradores de hardware** e de protocolos ([[MOC - Protocolos de Hardware]]; um registrador de 8 bits é um `uint8_t`, como visto em [[Tipos de Dados em C]]). A nota *Campos de Bits e Máscaras* aprofunda isso.
+É a base da programação de **registradores de hardware** e de protocolos ([[MOC - Protocolos de Hardware]]; um registrador de 8 bits é um `uint8_t`, como visto em [[Tipos de Dados em C]]). A nota [[Campos de Bits e Máscaras em C]] aprofunda isso.
 
 ## Deslocamentos: onde mora o perigo
 

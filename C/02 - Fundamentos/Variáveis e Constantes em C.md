@@ -132,7 +132,7 @@ Como visto em [[Fases da Compilação]], o pré-processador **troca o texto** an
 enum cor { VERMELHO, VERDE = 5, AZUL };    // 0, 5, 6
 ```
 
-Valores começam em **0** e crescem de 1 em 1, a não ser que você fixe. Resultado real: `VERMELHO=0 VERDE=5 AZUL=6`, e `sizeof(VERDE)` é **4**: **as constantes de `enum` têm tipo `int`**. Um `enum` em C **não é um tipo "seguro"**: é só `int` com nomes. Mais em *Enums e typedef*.
+Valores começam em **0** e crescem de 1 em 1, a não ser que você fixe. Resultado real: `VERMELHO=0 VERDE=5 AZUL=6`, e `sizeof(VERDE)` é **4**: **as constantes de `enum` têm tipo `int`**. Um `enum` em C **não é um tipo "seguro"**: é só `int` com nomes. Mais em [[Enums e typedef em C]].
 
 ## `volatile`: o "primo" do `const`
 

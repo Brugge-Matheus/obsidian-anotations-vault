@@ -7,7 +7,7 @@ source: "Padrão ISO C (comportamento indefinido); AddressSanitizer/LeakSanitize
 ---
 # Erros Clássicos de Memória em C
 
-📚 **Referência:** Padrão ISO C (comportamento indefinido), AddressSanitizer/LeakSanitizer, Valgrind e `gcc -fanalyzer`; todos os erros abaixo foram **reproduzidos** com `gcc` 13.3 | Anterior: [[Stack vs Heap em C]] | Próxima: *Structs em C* | Compare com [[Garbage Collector]] (Go)
+📚 **Referência:** Padrão ISO C (comportamento indefinido), AddressSanitizer/LeakSanitizer, Valgrind e `gcc -fanalyzer`; todos os erros abaixo foram **reproduzidos** com `gcc` 13.3 | Anterior: [[Stack vs Heap em C]] | Próxima: [[Structs em C]] | Compare com [[Garbage Collector]] (Go)
 
 
 > 🧭 **Como ler esta nota:** primeiro **por que** estes erros são tão perigosos; depois **oito erros**, cada um com **o código, o que acontece sem ferramentas e o que a ferramenta mostra**; em seguida, **como ler um relatório do ASan**, um guia **do sintoma à causa**, o catálogo de **ferramentas**, o **checklist** de prevenção e uma **caça aos bugs** para praticar.
