@@ -575,18 +575,6 @@ Para detectar o que escapar: compile com `-Wall -Wextra` ([[Convenções e Estil
 
 ---
 
-# 🧪 14. Para praticar
-
-Tente resolver sem olhar; depois compile com `-Wall -Wextra -fsanitize=address,undefined` para conferir.
-
-1. Escreva `void inverte(char *s)` que inverte a string **no próprio array** (troque `s[i]` com `s[L-1-i]` até a metade).
-2. Leia **5 nomes** com `fgets` em um `char names[5][30]` e mostre o **maior** (compare com `strlen`).
-3. Ordene os nomes do exercício 2 com `qsort` e `strcmp` (use `cmp_a` da seção 6.6).
-4. Dada `const char *meses[] = {"jan", "fev", ...}`, escreva uma função `const char *nome_mes(int n)` que devolve `"invalido"` se `n` estiver fora de 1 a 12 (lembre que o índice é `n - 1`).
-5. Conte quantas palavras há em uma frase (conte as transições de espaço para letra, com `isspace`).
-
----
-
 # ✅ Resumo do Conceito
 
 - **String em C** = array de `char` terminado por **`'\0'`** (valor 0); **não guarda o tamanho**; reserve **sempre 1 byte a mais**
