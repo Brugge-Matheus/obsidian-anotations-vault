@@ -8,7 +8,7 @@ source: "Padrão ISO C (C17: bit-fields §6.7.2.1, volatile); experimentos com g
 ---
 # Campos de Bits e Máscaras em C
 
-📚 **Referência:** Padrão ISO C (C17) e experimentos reais com `gcc` 13.3 em Linux x86-64 | Anterior: [[Enums e typedef em C]] | Próxima: *O Pré-processador* | Operadores bit a bit em [[Operadores em C]]
+📚 **Referência:** Padrão ISO C (C17) e experimentos reais com `gcc` 13.3 em Linux x86-64 | Anterior: [[Enums e typedef em C]] | Próxima: [[Pré-processador em C]] | Operadores bit a bit em [[Operadores em C]]
 
 > 🧭 **Como ler esta nota:** há **duas formas** de mexer em bits dentro de um número. A primeira, **campos de bits** (*bit-fields*), deixa o compilador cuidar de tudo: você declara `unsigned modo:3;` e usa `r.modo = 5`. A segunda, **máscaras e *shifts***, faz isso à mão com `|`, `&`, `<<`, `>>` ([[Operadores em C]]). A nota mostra as duas, **compara**, e aplica em **protocolos** (empacotar/desempacotar cabeçalhos) e **registradores de hardware** (`volatile`). As quatro operações básicas de máscara já estão em [[Operadores em C]] e aqui são só **aplicadas**.
 

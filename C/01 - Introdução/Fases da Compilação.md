@@ -97,7 +97,7 @@ Repare:
 - `SAUDACAO` **desapareceu** e no lugar entrou `"Ola"` — substituição **puramente textual**;
 - as linhas que começam com `# 5 "ola.c"` são **marcadores de linha** (*linemarkers*): permitem que o compilador diga "erro na linha 8 de `ola.c`" mesmo depois de tudo ter sido colado.
 
-> ⚠️ **Macros são texto, não código.** Como o pré-processador não entende C, `#define max(a, b) (a > b ? a : b)` pode produzir resultados inesperados com expressões como `max(i++, j)`. Veja a nota futura *O Pré-processador*.
+> ⚠️ **Macros são texto, não código.** Como o pré-processador não entende C, `#define max(a, b) (a > b ? a : b)` pode produzir resultados inesperados com expressões como `max(i++, j)`. Veja [[Pré-processador em C]].
 
 **Por que `#include <stdio.h>` é necessário?** Sem ele, o compilador **não conheceria** `printf` — não saberia seu tipo de retorno nem seus parâmetros. O `.h` só traz a **declaração** (o "protótipo"); o **corpo** de `printf` está na biblioteca, que só entra na fase 4. Isso é exatamente o que você viu sobre *declaração × definição* em [[Arquivos de Cabeçalho e o Modelo de Execução]].
 

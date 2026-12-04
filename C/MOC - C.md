@@ -7,7 +7,7 @@ tags:
 # C — Mapa de Conteúdo
 
 > **Versão de referência:** C23 (ISO/IEC 9899:2024). Diferenças para C99/C11 serão destacadas quando importarem.
-> **Status:** em andamento 🔄 — módulos 01 (Introdução) e 02 (Fundamentos) completos ✅ · módulo 03 (Arrays, Strings e Funções) completo ✅ · módulo 04 (Ponteiros e Memória) completo ✅ · módulo 05 (Tipos Compostos) completo ✅
+> **Status:** em andamento 🔄 — módulos 01 (Introdução) e 02 (Fundamentos) completos ✅ · módulo 03 (Arrays, Strings e Funções) completo ✅ · módulo 04 (Ponteiros e Memória) completo ✅ · módulo 05 (Tipos Compostos) completo ✅ · módulo 06 (Pré-processador e Modularização) completo ✅
 
 ---
 
@@ -69,11 +69,11 @@ tags:
 
 | # | Nota | Em uma linha | Status |
 | --- | --- | --- | --- |
-| 30 | O Pré-processador | `#include`, `#define`, macros, `#ifdef` | ⏳ |
-| 31 | Arquivos de Cabeçalho | `.h` × `.c`, *header guards*, declaração × definição | ⏳ |
-| 32 | `static`, `extern` e Linkagem | Visibilidade entre arquivos, tempo de vida | ⏳ |
-| 33 | Bibliotecas Estáticas e Dinâmicas | `.a`, `.so`, linkagem, `-l` e `-L` | ⏳ |
-| 34 | Make e Build | `Makefile`, dependências, compilação incremental | ⏳ |
+| 30 | [[Pré-processador em C]] | `#include`, `#define`, macros (`#`, `##`, X-macro), `#ifdef`, `-D`, `assert` | ✅ |
+| 31 | [[Arquivos de Cabeçalho em C]] | `.h` × `.c`, *header guards*, declaração × definição, declaração antecipada | ✅ |
+| 32 | [[static, extern e Linkagem em C]] | Escopo × tempo de vida × linkagem, `static` local e global, `nm` | ✅ |
+| 33 | [[Bibliotecas Estáticas e Dinâmicas em C]] | `.a`, `.so`, `-fPIC`, `-l`/`-L`/`-I`, `rpath`, `ldd` | ✅ |
+| 34 | [[Make e Build em C]] | `Makefile`, dependências automáticas (`-MMD`), `.PHONY`, `-j` | ✅ |
 
 ## 07 · Biblioteca Padrão e IO
 

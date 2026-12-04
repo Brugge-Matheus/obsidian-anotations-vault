@@ -162,7 +162,7 @@ sizeof b[0]                 // 4   (bytes de um elemento)
 sizeof b / sizeof b[0]      // 4   (número de elementos)
 ```
 
-É comum embrulhar isso numa macro (ver *O Pré-processador*): `#define TAM(v) (sizeof(v) / sizeof((v)[0]))`. O resultado é `size_t`, então use `size_t` no índice: `for (size_t i = 0; i < TAM(b); i++)`, o que evita o aviso `-Wsign-compare` ([[Conversões de Tipo em C]]).
+É comum embrulhar isso numa macro (ver [[Pré-processador em C]]; atenção: dentro de uma função, o parâmetro é ponteiro e a macro dá o valor errado): `#define TAM(v) (sizeof(v) / sizeof((v)[0]))`. O resultado é `size_t`, então use `size_t` no índice: `for (size_t i = 0; i < TAM(b); i++)`, o que evita o aviso `-Wsign-compare` ([[Conversões de Tipo em C]]).
 
 > ⚠️ Esse truque **só funciona onde o array foi declarado**. Dentro de uma função que **recebeu** o array, o `sizeof` devolve **8** (veja a seção 10).
 

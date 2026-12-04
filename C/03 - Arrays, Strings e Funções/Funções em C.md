@@ -119,7 +119,7 @@ Por padrão, uma função é **visível para todo o programa** (*ligação exter
 - **`static`** em uma função a torna **privada ao arquivo** (*ligação interna*): outros arquivos nem a enxergam, e o nome pode se repetir. É a forma de esconder funções auxiliares. Conferido com `nm`: `publica` aparece como **`T`** (símbolo exportado) e `privada` como **`t`** minúsculo (local). A mesma lógica vale para variáveis globais ([[Variáveis e Constantes em C]]).
 - **`inline`** (C99) é só uma **sugestão** ao compilador para embutir o corpo no ponto da chamada, evitando o custo do `call`. O compilador decide sozinho (o `-O2` já embute funções pequenas sem pedir). Usa-se `static inline` em funções minúsculas definidas em cabeçalhos.
 
-O `-Wmissing-prototypes` do `gcc` (fora do `-Wall`) avisa quando uma função **exportada** não tem protótipo anterior (*no previous prototype for 'publica'*), um bom sinal de que ela devia ser `static` ou ter um protótipo num `.h`. Cabeçalhos e linkagem estão em *Arquivos de Cabeçalho* e *`static`, `extern` e Linkagem*.
+O `-Wmissing-prototypes` do `gcc` (fora do `-Wall`) avisa quando uma função **exportada** não tem protótipo anterior (*no previous prototype for 'publica'*), um bom sinal de que ela devia ser `static` ou ter um protótipo num `.h`. Cabeçalhos e linkagem estão em [[Arquivos de Cabeçalho em C]] e [[static, extern e Linkagem em C]].
 
 ---
 

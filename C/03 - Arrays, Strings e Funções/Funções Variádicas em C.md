@@ -154,7 +154,7 @@ O atributo **`format(printf, 2, 3)`** (extensão do `gcc`/`clang`) diz: "o parâ
 | Segurança: um **formato vindo do usuário** (`printf(texto)`) permite ler/escrever memória | **sempre** `printf("%s", texto)` |
 | `va_list` é "de uso único" e sem retorno | `va_copy` se precisar de duas passagens |
 
-Funções variádicas são úteis em **interfaces de formatação** (`printf`, `scanf`, logs, `open`, `exec*`). Para o código do dia a dia, **arrays com tamanho** são mais seguros. Um parente em tempo de compilação são as **macros variádicas** (`__VA_ARGS__`), vistas em *O Pré-processador*.
+Funções variádicas são úteis em **interfaces de formatação** (`printf`, `scanf`, logs, `open`, `exec*`). Para o código do dia a dia, **arrays com tamanho** são mais seguros. Um parente em tempo de compilação são as **macros variádicas** (`__VA_ARGS__`), vistas em [[Pré-processador em C]].
 
 ---
 
