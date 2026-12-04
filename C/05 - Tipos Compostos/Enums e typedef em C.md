@@ -29,12 +29,12 @@ Medido: `VERMELHO=0 VERDE=5 AZUL=6` e `SEG=1 DOM=7 N_DIAS=7`. O truque do `N_DIA
 
 ## O que um enum **é** (e não é) em C
 
-| Característica | Em C |
-|---|---|
-| Enumeradores | são constantes do tipo **`int`**, e podem ser usados em qualquer lugar onde se espera constante (`case`, tamanho de array) |
+| Característica        | Em C                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Enumeradores          | são constantes do tipo **`int`**, e podem ser usados em qualquer lugar onde se espera constante (`case`, tamanho de array)                                    |
 | Tamanho de `enum cor` | geralmente **4** bytes (medido), isto é, o de um `int` (o C23 permite escolher o tipo: `enum big : unsigned char {...}` dá **1** byte, medido com `-std=c2x`) |
-| Segurança de tipos | **fraca**: `enum cor c = 42;` **compila** (nem aviso com `-Wall -Wextra`), e `AZUL + 1` é só `7` |
-| Escopo dos nomes | os enumeradores ficam no **escopo ao redor**, não dentro do enum |
+| Segurança de tipos    | **fraca**: `enum cor c = 42;` **compila** (nem aviso com `-Wall -Wextra`), e `AZUL + 1` é só `7`                                                              |
+| Escopo dos nomes      | os enumeradores ficam no **escopo ao redor**, não dentro do enum                                                                                              |
 
 Ou seja, o `enum` é, na prática, **um grupo de `#define`s numerados com escopo e que o depurador conhece**, não um tipo "fechado" como em Go, Rust ou Java. Mesmo assim ele ajuda muito, porque o **compilador** e as **ferramentas** passam a entender o conjunto.
 
@@ -103,13 +103,13 @@ byte x = 255;
 
 ## Aplicações
 
-| Uso | Exemplo |
-|---|---|
-| **Abreviar `struct`** | `typedef struct ponto { int x, y; } ponto_t;` → `ponto_t p = {1, 2};` |
-| **Tipo de função** | `typedef int (*cmp_fn)(const void *, const void *);` → `cmp_fn f = cmp;` ([[Funções e Ponteiros em C]]) |
-| **Array** | `typedef int vec3[3];` → `vec3 v = {3, 1, 2};` (`sizeof(vec3)` = 12) |
-| **Tipo "do domínio"** | `typedef unsigned int id_t;` (se mudar para 64 bits, muda **num** lugar) |
-| **Portabilidade** | os tipos `uint8_t`, `size_t`, `int32_t` são `typedef`s do sistema ([[Tipos de Dados em C]]) |
+| Uso                   | Exemplo                                                                                                 |
+| --------------------- | ------------------------------------------------------------------------------------------------------- |
+| **Abreviar `struct`** | `typedef struct ponto { int x, y; } ponto_t;` → `ponto_t p = {1, 2};`                                   |
+| **Tipo de função**    | `typedef int (*cmp_fn)(const void *, const void *);` → `cmp_fn f = cmp;` ([[Funções e Ponteiros em C]]) |
+| **Array**             | `typedef int vec3[3];` → `vec3 v = {3, 1, 2};` (`sizeof(vec3)` = 12)                                    |
+| **Tipo "do domínio"** | `typedef unsigned int id_t;` (se mudar para 64 bits, muda **num** lugar)                                |
+| **Portabilidade**     | os tipos `uint8_t`, `size_t`, `int32_t` são `typedef`s do sistema ([[Tipos de Dados em C]])             |
 
 Os exemplos, juntos, rodaram sem aviso: `byte=255 p=(1,2) n=7 v=1 2 3 sizeof vec3=12`.
 
@@ -174,16 +174,6 @@ O usuário só tem **ponteiros** para `pilha_t` e só usa as **funções**; o au
 | `typedef` com sufixo `_t` em excesso | colisão com nomes do POSIX | confusão/conflito | prefixo do módulo |
 | Usar o apelido da struct dentro dela mesma | `typedef struct { no_t *prox; } no_t;` | erro: o apelido ainda não existe | nomear a struct: `struct no *prox` |
 
----
-
-# 🧪 6. Para praticar
-
-1. Crie `enum dia` (`DOM`…`SAB`) e uma função `const char *nome_dia(enum dia d)` com `switch` **sem** `default`; acrescente `FERIADO` e veja o aviso `-Wswitch`.
-2. Defina flags `OPT_VERBOSE`, `OPT_FORCE`, `OPT_DRY` (potências de 2) e escreva `liga`, `desliga`, `inverte` e `testa` com máscaras; imprima o estado em binário.
-3. Faça `typedef struct { double re, im; } complexo_t;` e as funções `soma` e `mod` (por valor/ponteiro: [[Structs em C]]).
-4. Declare `typedef int (*op_fn)(int, int);` e uma tabela `struct { const char *nome; op_fn f; } ops[] = {...}` com soma, subtração e multiplicação; escolha por nome.
-5. Implemente um **tipo opaco** `contador_t` (`.h` e `.c` separados) com `contador_novo`, `incrementa`, `valor` e `libera`; verifique que acessar o campo de `main.c` não compila.
-6. Mostre o problema de `typedef char *str; const str s = "abc";` e escreva a versão correta com `const char *`.
 
 ---
 

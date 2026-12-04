@@ -42,15 +42,15 @@ O primeiro campo ocupa os **bits menos significativos** (no `gcc` x86). Isso é 
 
 ## Regras e comportamentos medidos
 
-| Situação | Resultado medido |
-|---|---|
-| `f.b = 9;` (9 = `1001`, não cabe em 3 bits) | **truncado** para `001` = **1** (aviso `-Woverflow`) |
-| `int s:3` e `s = 5` (5 = `101`, bit de sinal ligado) | vira **-3** (o bit mais alto é o de sinal) |
-| `unsigned u:3` e `u = 9` | vira **1** (`9 & 7`) |
-| `&f.a` (endereço de um campo) | **erro de compilação**: `cannot take address of bit-field` |
-| `unsigned a:20; unsigned b:20;` | `sizeof` = **8** (os dois não cabem juntos numa unidade de 32 bits) |
-| `unsigned a:3; unsigned :0; unsigned b:3;` | `sizeof` = **8**: largura `0` obriga o próximo campo a **começar numa nova unidade** |
-| Campo sem nome (`unsigned :8;`) | **reserva** 8 bits (para pular bits que não usamos) |
+| Situação                                             | Resultado medido                                                                     |
+| ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| `f.b = 9;` (9 = `1001`, não cabe em 3 bits)          | **truncado** para `001` = **1** (aviso `-Woverflow`)                                 |
+| `int s:3` e `s = 5` (5 = `101`, bit de sinal ligado) | vira **-3** (o bit mais alto é o de sinal)                                           |
+| `unsigned u:3` e `u = 9`                             | vira **1** (`9 & 7`)                                                                 |
+| `&f.a` (endereço de um campo)                        | **erro de compilação**: `cannot take address of bit-field`                           |
+| `unsigned a:20; unsigned b:20;`                      | `sizeof` = **8** (os dois não cabem juntos numa unidade de 32 bits)                  |
+| `unsigned a:3; unsigned :0; unsigned b:3;`           | `sizeof` = **8**: largura `0` obriga o próximo campo a **começar numa nova unidade** |
+| Campo sem nome (`unsigned :8;`)                      | **reserva** 8 bits (para pular bits que não usamos)                                  |
 
 Como o campo pode começar no meio de um byte, **não existe endereço** dele: por isso **não** se usa `&` nem se passa a campo para função que espera ponteiro (passe o **valor**).
 
@@ -223,16 +223,6 @@ Para um registrador de **status** que muda sozinho (`while (!(STATUS & PRONTO)) 
 | Ler-modificar-escrever em registrador compartilhado | `REG \|= BIT(n)` com interrupção | não é atômico (condição de corrida) | seções críticas ou registradores de *set/clear* do hardware |
 | Supor a ordem dos bytes ao enviar | `write(&h, 2)` | endianness da máquina vai pro fio | montar bytes com `>> 8` |
 
----
-
-# 🧪 7. Para praticar
-
-1. Escreva `struct perm { unsigned ler:1, escrever:1, exec:1; }`, imprima `sizeof` e os bytes com `memcpy`; compare com uma `unsigned` e as máscaras `P_LER`, `P_ESCREVER`, `P_EXEC` ([[Enums e typedef em C]]).
-2. Implemente `uint32_t le_campo(uint32_t reg, unsigned p, unsigned w)` e `uint32_t escreve_campo(uint32_t reg, unsigned p, unsigned w, uint32_t v)`; teste com o registrador `0x00AB009B` e garanta que um `v` grande **não** invade outros campos.
-3. Empacote **data** em 16 bits (`dia:5 | mês:4 | ano-2000:7`), desempacote e valide intervalos.
-4. Envie o cabeçalho de `empacota` por um *buffer* de 2 bytes e **reconstrua** (big-endian); depois mostre o problema de copiar `uint16_t` direto com `memcpy` numa máquina little-endian.
-5. Reescreva um registrador usando `union` com bit-fields **e** com máscaras; mostre que dão o mesmo valor e explique por que só a segunda é portável.
-6. Escreva `contar_bits(uint32_t v)` (contagem de bits 1) com `v &= v - 1` (remove o bit 1 mais baixo) e teste com `0`, `1`, `0xFF`, `0xFFFFFFFF`.
 
 ---
 

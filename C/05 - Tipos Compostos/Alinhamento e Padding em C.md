@@ -125,13 +125,13 @@ Medidas:
 
 # 📏 5. Consultando e controlando o alinhamento
 
-| Ferramenta | O que faz | Exemplo |
-|---|---|---|
-| `sizeof(T)` | tamanho **com** padding | `sizeof(struct ruim)` → 12 |
-| `offsetof(T, campo)` | posição do campo (`<stddef.h>`) | `offsetof(struct ruim, b)` → 4 |
-| `_Alignof(T)` (ou `alignof`) | alinhamento exigido pelo tipo (`<stdalign.h>`) | `_Alignof(struct ruim)` → 4 |
-| `_Alignas(n)` (ou `alignas(n)`) | exige alinhamento **maior** numa variável | `alignas(16) char buf[16];` |
-| `aligned_alloc(n, tam)` | `malloc` com alinhamento escolhido | `aligned_alloc(64, 128)` |
+| Ferramenta                      | O que faz                                      | Exemplo                        |
+| ------------------------------- | ---------------------------------------------- | ------------------------------ |
+| `sizeof(T)`                     | tamanho **com** padding                        | `sizeof(struct ruim)` → 12     |
+| `offsetof(T, campo)`            | posição do campo (`<stddef.h>`)                | `offsetof(struct ruim, b)` → 4 |
+| `_Alignof(T)` (ou `alignof`)    | alinhamento exigido pelo tipo (`<stdalign.h>`) | `_Alignof(struct ruim)` → 4    |
+| `_Alignas(n)` (ou `alignas(n)`) | exige alinhamento **maior** numa variável      | `alignas(16) char buf[16];`    |
+| `aligned_alloc(n, tam)`         | `malloc` com alinhamento escolhido             | `aligned_alloc(64, 128)`       |
 
 `malloc` devolve memória alinhada para **qualquer** tipo comum (no teste, o endereço era múltiplo de 16), por isso `malloc(sizeof *p)` serve para qualquer struct ([[Alocação Dinâmica em C]]). Um alinhamento maior (64 bytes, a linha de *cache*; ou 16/32 para instruções vetoriais SIMD) é pedido com `alignas` (variáveis) ou `aligned_alloc` (heap, em que `tam` deve ser múltiplo do alinhamento).
 
@@ -217,16 +217,6 @@ Os campos são **iguais**, mas `memcmp` olha **todos os bytes**, inclusive o pad
 | Reordenar campos de struct de um **protocolo** | quebra a compatibilidade | manter a ordem e usar `static_assert` |
 | Assumir os mesmos tamanhos em outra plataforma | `long` é 8 no Linux 64 bits e 4 no Windows | tipos de tamanho fixo (`uint32_t`) |
 
----
-
-# 🧪 8. Para praticar
-
-1. Sem rodar, calcule `sizeof` e os `offsetof` de `struct { char a; double b; short c; int d; }` e depois confirme com `printf`. Reordene para **minimizar** o tamanho e compare.
-2. Compile uma struct com `-Wpadded` e identifique cada aviso (`padding struct to align`, `padding struct size to alignment boundary`) e a quantidade de bytes.
-3. Escreva um programa que imprime os **bytes** de uma struct com `memset(&s, 0xAA, sizeof s)` antes de atribuir os campos e **mostre** onde está o padding.
-4. Mostre com `memcmp` e com comparação campo a campo que duas structs "iguais" podem diferir; depois corrija escrevendo `int igual(const struct s *x, const struct s *y)`.
-5. Declare um cabeçalho `packed` de 6 bytes (`uint8_t tipo; uint32_t tamanho; uint8_t flags;`) e use `static_assert` para garantir o tamanho; depois **leia** o campo `tamanho` de um *buffer* com `memcpy` e imprima o valor.
-6. Provoque o aviso de UBSan lendo um `uint32_t *` desalinhado e depois conserte com `memcpy`.
 
 ---
 

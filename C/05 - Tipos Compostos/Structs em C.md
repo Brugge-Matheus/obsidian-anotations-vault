@@ -58,12 +58,12 @@ printf("%s %d\n", a.nome, a.idade);
 
 Dá para preencher na declaração, com chaves. Testado com `struct pessoa { char nome[20]; int idade; double altura; }`:
 
-| Forma | Resultado |
-|---|---|
-| `struct pessoa a = {"Ana", 30, 1.65};` | **por ordem**: nome `Ana`, idade 30, altura 1.65 |
+| Forma                                               | Resultado                                                                                    |
+| --------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `struct pessoa a = {"Ana", 30, 1.65};`              | **por ordem**: nome `Ana`, idade 30, altura 1.65                                             |
 | `struct pessoa b = {.idade = 25, .nome = "Bruno"};` | **designada** (C99): por **nome**, em qualquer ordem; o que faltou é **zero** (altura = 0.0) |
-| `struct pessoa c = {0};` | **tudo zero** (nome vazio, idade 0, altura 0.0) |
-| `struct pessoa d = {"Duda"};` | só o primeiro; **o resto zerado** (idade 0, altura 0.0) |
+| `struct pessoa c = {0};`                            | **tudo zero** (nome vazio, idade 0, altura 0.0)                                              |
+| `struct pessoa d = {"Duda"};`                       | só o primeiro; **o resto zerado** (idade 0, altura 0.0)                                      |
 
 Sem inicializador, uma struct **local** tem **lixo** (como qualquer variável local); **global/`static`** vem zerada ([[Variáveis e Constantes em C]]). Por isso, **sempre inicialize**. A forma **designada** é a mais legível e a mais segura: se alguém mudar a **ordem** dos campos na declaração, `{"Ana", 30, 1.65}` passa a atribuir ao campo errado, mas `{.nome = "Ana", .idade = 30}` continua certo. (O `gcc -Wextra` ainda avisa `missing initializer for field 'idade'` quando se omitem campos sem designá-los.)
 
@@ -304,17 +304,6 @@ Teste: `sizeof(struct vetor)` deu **8** (só o `size_t`; o array flexível **nã
 | Liberar o nó antes de ler `->prox` | `free(n); n = n->prox;` | *use-after-free* | guardar o `prox` antes do `free` |
 
 Para detectar o que escapar: `-Wall -Wextra` e `-fsanitize=address,undefined` ([[Convenções e Estilo]], [[Erros Clássicos de Memória em C]]).
-
----
-
-# 🧪 8. Para praticar
-
-1. Defina `struct aluno { char nome[30]; int matricula; double nota; }`, crie um **array de 5** alunos (inicialização designada) e imprima o **nome do aluno com a maior nota**.
-2. Escreva `void aprova(struct aluno *a)` que soma 1 ponto na nota (limitando a 10) e `double media(const struct aluno *v, size_t n)`.
-3. Ordene o array do exercício 1 por **nota decrescente** e depois por **nome** (com `strcmp`), usando dois *callbacks* para o `qsort`.
-4. Escreva `struct aluno *novo_aluno(const char *nome, int mat)` que **aloca** a struct na heap, copia o nome com `snprintf` e devolve; depois `void libera_aluno(struct aluno *a)`.
-5. Faça uma **pilha** de inteiros com lista encadeada: `push(struct no **topo, int v)`, `pop(struct no **topo)` (devolve o valor e libera o nó) e teste com ASan e UBSan.
-6. Crie uma `struct cli { char *nome; }` e escreva `copia_profunda` e `destroi`; mostre que alterar a cópia **não** altera o original, e verifique que não há vazamentos.
 
 ---
 

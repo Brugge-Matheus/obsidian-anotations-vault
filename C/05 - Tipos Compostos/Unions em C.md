@@ -29,12 +29,12 @@ x.i = 65;
 printf("%d %c\n", x.i, x.c);                 // 65 A   (o char lê o primeiro byte do int)
 ```
 
-| | **struct** | **union** |
-|---|---|---|
-| Memória dos membros | cada um no seu lugar (soma + padding) | **todos no mesmo endereço** |
-| `sizeof` | ≥ soma dos campos | = **maior** membro (arredondado ao alinhamento) |
-| Membros válidos ao mesmo tempo | **todos** | **só o último escrito** |
-| Uso típico | agrupar dados que coexistem | alternativas excludentes; ver bytes de outro jeito |
+|                                | **struct**                            | **union**                                          |
+| ------------------------------ | ------------------------------------- | -------------------------------------------------- |
+| Memória dos membros            | cada um no seu lugar (soma + padding) | **todos no mesmo endereço**                        |
+| `sizeof`                       | ≥ soma dos campos                     | = **maior** membro (arredondado ao alinhamento)    |
+| Membros válidos ao mesmo tempo | **todos**                             | **só o último escrito**                            |
+| Uso típico                     | agrupar dados que coexistem           | alternativas excludentes; ver bytes de outro jeito |
 
 ---
 
@@ -207,16 +207,6 @@ Em estruturas de hardware ([[Dispositivos de IO]]), a mesma palavra de controle 
 | Inicializar `{7}` achando que preenche outro membro | só o **primeiro** é inicializado | forma designada `.d = 2.5` |
 | Usar union para *punning* em código que também é C++ | indefinido em C++ | `memcpy` |
 
----
-
-# 🧪 7. Para praticar
-
-1. Declare `union num { int i; float f; unsigned char b[4]; }`, escreva `f = 1.5f` e imprima `i` em hexadecimal e os 4 bytes; compare com o resultado de `memcpy`.
-2. Escreva uma função que **testa a ordem dos bytes** da máquina e retorna `1` para little-endian.
-3. Implemente `struct valor` (int, double, texto) com as funções `valor_int`, `valor_double`, `valor_texto` e `imprime`, e acrescente `T_NULO`; observe o aviso `-Wswitch` ao esquecer o caso novo no `switch`.
-4. Faça uma função `uint32_t troca_bytes(uint32_t v)` (de little para big-endian) usando a union `{uint32_t w; uint8_t b[4]}` e outra usando só *shifts*; verifique que dão o mesmo resultado.
-5. Mostre com `-O2 -Wstrict-aliasing=2` o aviso do cast de ponteiro e reescreva com `memcpy`.
-6. Crie uma *tagged union* de **mensagens** (`T_LIGA`, `T_DESLIGA`, `T_VOLUME` com um `int`) e uma função `processa(const struct msg *m)`.
 
 ---
 
