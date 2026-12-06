@@ -168,13 +168,29 @@ O mesmo `fgets` de [[Strings em C]]: **seguro contra estouro**, mantém o `\n` e
 
 ## Ler valores com `fscanf`
 
-Um arquivo `numeros.txt` com linhas `10 1.5`, `20 3.0`...:
+Imagine um arquivo `numeros.txt` com **duas colunas** por linha (um inteiro e um decimal):
+
+```
+10 1.5
+20 3.0
+30 4.5
+```
+
+Queremos ler as linhas e **somar a 2ª coluna**:
 
 ```c
-int a; double b; int linhas = 0; double soma = 0;
-while (fscanf(f, "%d %lf", &a, &b) == 2) { linhas++; soma += b; }
-// lidas 5 linhas, soma da 2a coluna = 22.5
+int a;              // recebe a 1ª coluna (inteiro)
+double b;           // recebe a 2ª coluna (decimal)
+int linhas = 0;
+double soma = 0;
+
+while (fscanf(f, "%d %lf", &a, &b) == 2) {   // ① tenta ler 2 valores
+    linhas++;                                // ② só chega aqui se leu os 2
+    soma += b;
+}
 ```
+
+Como o laço roda: a cada volta, o `fscanf` lê **um inteiro e um decimal** (o formato `"%d %lf"` descreve exatamente uma linha) e **devolve quantos campos conseguiu preencher**. Se leu os 2, devolve `2`, a condição é verdadeira e o corpo executa. Quando o arquivo acaba, não há nada para ler e ele devolve `0` (ou `EOF`), a condição falha e o laço termina. No arquivo de teste (5 linhas), o resultado foi `5` linhas e soma `22.5`.
 
 Repare no `== 2`: o `fscanf` **devolve quantos campos leu**, e o laço para quando **não** consegue ler os dois (fim do arquivo ou formato errado). A mesma regra do `scanf`: **sempre confira o retorno**. Para entradas **de usuários** ou arquivos "sujos", prefira `fgets` + `sscanf` ([[Entrada e Saída (stdio) em C]]).
 
@@ -214,22 +230,51 @@ Ambas devolvem **quantos elementos** (não bytes) foram processados. Se for meno
 
 ## Exemplo: um arquivo de registros
 
+Um **registro** é uma `struct` ([[Structs em C]]) com os dados de uma "ficha" (aqui: id, nota e nome). A ideia: gravar **várias fichas seguidas** num arquivo e depois ler de volta. Vamos em 3 etapas.
+
+### Etapa 1: definir o registro e criar os dados
+
 ```c
 struct reg { int id; double nota; char nome[8]; };
 
 struct reg v[3] = {{1, 7.5, "Ana"}, {2, 9.0, "Bruno"}, {3, 6.25, "Carla"}};
+```
 
-FILE *f = fopen("dados.bin", "wb");
-size_t n = fwrite(v, sizeof v[0], 3, f);       // grava 3 registros de uma vez
+`v` é um **array de 3 fichas**. Cada ficha ocupa **24 bytes** na memória (`sizeof(struct reg)`): 4 do `int` + 4 de *padding* + 8 do `double` + 8 do `nome` ([[Alinhamento e Padding em C]]).
+
+### Etapa 2: gravar tudo de uma vez
+
+```c
+FILE *f = fopen("dados.bin", "wb");          // "wb": escrever em binário
+size_t n = fwrite(v, sizeof v[0], 3, f);     // grava 3 fichas
 fclose(f);
 ```
 
-Saída medida: `fwrite gravou 3 registros de 24 bytes` e o arquivo tem **72 bytes** (3 × 24). Lendo de volta:
+Lendo os argumentos do `fwrite(v, sizeof v[0], 3, f)` como uma frase: "pegue **a partir de `v`**, **fichas de `sizeof v[0]` bytes (24)**, **3 delas**, e escreva em **`f`**". Como `v` é um array, as 3 fichas estão coladas na memória e vão **de uma vez só** para o arquivo. Resultado medido: `fwrite gravou 3 registros de 24 bytes`, arquivo com **72 bytes** (3 × 24).
+
+### Etapa 3: ler de volta, uma ficha por vez
 
 ```c
-f = fopen("dados.bin", "rb");
-struct reg r;
-fread(&r, sizeof r, 1, f);                      // lê UM registro (devolve 1 se deu certo)
+f = fopen("dados.bin", "rb");                // "rb": ler em binário
+struct reg r;                                // UMA ficha vazia, para receber a leitura
+fread(&r, sizeof r, 1, f);                   // lê 1 ficha (24 bytes) para dentro de r
+```
+
+A cada `fread`, o **marcador de posição** do arquivo avança 24 bytes, então **repetir a chamada lê a próxima ficha**. O que foi medido ao chamar 4 vezes seguidas:
+
+| Chamada | `fread` devolveu | Posição (`ftell`) depois | Ficha lida |
+|---|---|---|---|
+| 1ª | `1` | 24 | `1 7.50 Ana` |
+| 2ª | `1` | 48 | `2 9.00 Bruno` |
+| 3ª | `1` | 72 | `3 6.25 Carla` |
+| 4ª | **`0`** | 72 | (nada: o arquivo acabou, `feof` verdadeiro) |
+
+O valor devolvido (`1` ou `0`) diz **quantas fichas completas** foram lidas: ele é o **teste de fim**. Um laço de leitura típico:
+
+```c
+while (fread(&r, sizeof r, 1, f) == 1) {
+    printf("%d %.2f %s\n", r.id, r.nota, r.nome);     // processa a ficha
+}
 ```
 
 ## Texto × binário
@@ -280,28 +325,44 @@ rewind(f);                    // volta ao início
 
 ## Acesso direto (aleatório) a um registro
 
-Com registros de **tamanho fixo**, o registro `i` está na posição `i × sizeof(registro)`. Dá para **pular direto** sem ler os anteriores:
+Numa **fita cassete**, para ouvir a 3ª música você avança a fita. Num **CD**, você pula direto. O `fseek` dá ao arquivo o "pulo direto": possível porque **todas as fichas têm o mesmo tamanho**. Se cada ficha tem 24 bytes, a ficha de índice `i` começa na posição `i × 24`:
 
-```c
-fseek(f, 2 * (long)sizeof r, SEEK_SET);     // vai para o 3º registro (índice 2)
-fread(&r, sizeof r, 1, f);                  // 3o registro: 3 6.25 Carla
+```
+posição:   0          24          48          72
+           ┌──────────┬───────────┬───────────┐
+           │ ficha 0  │  ficha 1  │  ficha 2  │
+           │  Ana     │  Bruno    │  Carla    │
+           └──────────┴───────────┴───────────┘
 ```
 
-Uma tentativa de ler mais **depois** do último devolveu `0` (`fread` pediu 5 e leu 0), o sinal de fim do arquivo.
+Para ler **só a ficha 1** (Bruno), sem passar pela 0:
+
+```c
+fseek(f, 1 * (long)sizeof r, SEEK_SET);     // vai para o byte 24 (1 × 24), contando do INÍCIO
+fread(&r, sizeof r, 1, f);                  // lê a ficha que começa ali → Bruno
+```
+
+Medido: depois do `fseek`, `ftell` mostrou **24**; após o `fread`, `r.nome` era `"Bruno"` e a posição passou a **48**. Para a ficha 2, seria `fseek(f, 2 * (long)sizeof r, SEEK_SET)`. O `(long)` converte o `sizeof` (que é `size_t`, sem sinal) para o tipo que o `fseek` espera ([[Conversões de Tipo em C]]).
+
+Esse é o princípio de **bancos de dados simples**: com registros de tamanho fixo, achar a ficha `i` é **uma conta**, sem varrer o arquivo.
 
 ## Ler e escrever no mesmo arquivo (`"r+"`, `"w+"`)
 
-Ao **trocar** de leitura para escrita (ou o contrário) no mesmo stream, o padrão **exige** uma chamada a `fseek` (ou `fflush`) **entre** as duas operações:
+Um stream aberto com `+` permite **ler e escrever**, mas com uma regra do padrão: ao **trocar** de uma operação para a outra, é **obrigatório** chamar `fseek` (ou `fflush`) **entre elas**. Acompanhe passo a passo, mostrando o conteúdo e a **posição** (`^` = onde o marcador está):
 
 ```c
-FILE *f = fopen("rw.txt", "w+");
-fputs("abcdef", f);
-rewind(f);
-int c = fgetc(f);                     // lê 'a'; posição agora é 1
-fseek(f, 0, SEEK_CUR);                // obrigatório antes de escrever
-fputc('Z', f);                        // sobrescreve o 'b'
-// conteúdo final: aZcdef
+FILE *f = fopen("rw.txt", "w+");     // cria vazio, permite ler e escrever
 ```
+
+| Passo | Código | Conteúdo do arquivo | Posição |
+|---|---|---|---|
+| 1 | `fputs("abcdef", f);` | `abcdef` | 6 (no fim) |
+| 2 | `rewind(f);` | `abcdef` | 0 (volta ao início) |
+| 3 | `int c = fgetc(f);` | `abcdef` (leu `'a'`) | 1 |
+| 4 | `fseek(f, 0, SEEK_CUR);` | `abcdef` | 1 (**não se mexe**; só "avisa" a troca de leitura para escrita) |
+| 5 | `fputc('Z', f);` | `aZcdef` | 2 |
+
+No passo 5, o `Z` **sobrescreveu** o `b` (que estava na posição 1), porque a escrita acontece **onde o marcador está**: não "empurra" o resto para a frente. O `fseek(f, 0, SEEK_CUR)` do passo 4 significa "deslocar 0 bytes a partir da posição atual": **não anda a lugar nenhum**, existe só para cumprir a regra. Resultado medido: `aZcdef`.
 
 ---
 
@@ -321,24 +382,128 @@ Usar um `FILE *` **`NULL`** é erro grave: `fgets(b, 8, NULL)` (depois de um `fo
 
 ## Um exemplo completo: copiar um arquivo
 
+Copiar um arquivo é o melhor exemplo para juntar tudo: **abrir dois arquivos, repetir "ler um pedaço → gravar o pedaço" até acabar, e fechar** conferindo os erros. Vamos construir em **4 passos**, e só no fim ver a função inteira.
+
+### A ideia, em linguagem comum
+
+```
+abrir ORIGEM para leitura
+abrir DESTINO para escrita
+enquanto der para ler um pedaço da ORIGEM:
+    gravar esse pedaço no DESTINO
+fechar DESTINO e ORIGEM
+```
+
+Por que "pedaço" e não "tudo de uma vez"? Porque o arquivo pode ter gigabytes e não cabe na memória. Então usamos uma **caixa de tamanho fixo** (o *buffer*, aqui com 4096 bytes) e a enchemos várias vezes.
+
+### Passo 1: abrir os dois arquivos (e saber o que fazer se falhar)
+
+```c
+FILE *in = fopen(de, "rb");          // "rb" = ler, em binário (copia qualquer tipo de arquivo)
+if (!in) return -1;                  // não abriu a origem: nada a limpar, só desiste
+
+FILE *out = fopen(para, "wb");       // "wb" = escrever, em binário (cria/zera o destino)
+if (!out) { fclose(in); return -2; } // não abriu o destino: a ORIGEM já estava aberta, então fecha ela antes de sair
+```
+
+O ponto sutil está na **linha do `-2`**: quando chegamos ali, a origem **já foi aberta com sucesso**. Se saíssemos direto com `return -2`, ela ficaria aberta para sempre (vazamento de recurso). Regra: **ao desistir no meio, feche tudo o que já foi aberto**. Isso explica o comentário "não esquecer de fechar o que já abriu".
+
+Os `return -1`, `-2`... são **códigos de erro inventados por nós**: cada número diz **onde** deu errado (ver tabela mais abaixo).
+
+### Passo 2: o laço de cópia, volta por volta
+
+```c
+unsigned char buf[4096];     // a "caixa" de 4096 bytes
+size_t n;                    // quantos bytes realmente vieram nesta volta
+
+while ((n = fread(buf, 1, sizeof buf, in)) > 0)     // ① lê
+    if (fwrite(buf, 1, n, out) != n) { ... }        // ② grava
+```
+
+A linha do `while` faz **duas coisas ao mesmo tempo**: chama `fread` **e** guarda o resultado em `n`; depois compara `n > 0`. Escrito em partes, equivale a:
+
+```c
+n = fread(buf, 1, sizeof buf, in);    // tenta ler até 4096 bytes e anota quantos vieram
+while (n > 0) {
+    ...grava n bytes...
+    n = fread(buf, 1, sizeof buf, in);   // lê o próximo pedaço
+}
+```
+
+O que cada argumento do `fread(buf, 1, sizeof buf, in)` significa: "coloque em **`buf`**, **elementos de 1 byte**, **até `sizeof buf`** (4096) elementos, lendo de **`in`**". Ele devolve **quantos elementos leu de verdade**, que pode ser **menos** que 4096 na última volta.
+
+Num arquivo de **10 000 bytes**, o que realmente aconteceu (medido, imprimindo a cada volta):
+
+```
+volta 1: fread leu 4096, fwrite gravou 4096
+volta 2: fread leu 4096, fwrite gravou 4096
+volta 3: fread leu 1808, fwrite gravou 1808      ← sobrou menos que 4096
+(volta 4: fread devolveu 0 → o laço termina)
+```
+
+`4096 + 4096 + 1808 = 10 000`. Por isso o `fwrite` usa **`n`** e **não** `sizeof buf`: na última volta só os primeiros 1808 bytes da caixa são válidos; gravar 4096 copiaria **lixo** para o fim do destino.
+
+O laço termina quando o `fread` devolve **`0`**: não há mais nada para ler.
+
+### Passo 3: conferir se a gravação foi completa
+
+```c
+if (fwrite(buf, 1, n, out) != n) { rc = -3; break; }
+```
+
+O `fwrite` também devolve **quantos elementos gravou**. Se pedimos `n` e ele devolveu **menos**, a gravação **falhou no meio** (disco cheio, por exemplo). Aí registramos o erro em `rc` e **`break`** (saímos do laço), em vez de continuar copiando um arquivo já quebrado.
+
+### Passo 4: o "pós-laço": por que parou? e fechar com cuidado
+
+O laço pode terminar por **dois motivos diferentes** que, olhando só o `0`, são indistinguíveis: **acabou o arquivo** (normal) ou **houve erro de leitura** (problema). Quem diferencia é o `ferror`:
+
+```c
+if (ferror(in)) rc = -4;       // a leitura parou por ERRO (e não por fim de arquivo)?
+```
+
+Depois, fechamos. Lembre que o **`fclose` do arquivo de escrita pode falhar**, porque é nele que o resto do buffer é realmente gravado no disco (veja a seção do `fclose`):
+
+```c
+if (fclose(out) != 0) rc = -5; // o último "descarregamento" funcionou?
+fclose(in);                    // fechar o de leitura não precisa conferir: não há nada a gravar
+return rc;                     // 0 se tudo deu certo, ou o código do erro
+```
+
+### A função completa (agora com cada linha entendida)
+
 ```c
 int copia(const char *de, const char *para) {
     FILE *in = fopen(de, "rb");
-    if (!in) return -1;
+    if (!in) return -1;                                  // Passo 1
     FILE *out = fopen(para, "wb");
-    if (!out) { fclose(in); return -2; }          // não esquecer de fechar o que já abriu
+    if (!out) { fclose(in); return -2; }
 
-    unsigned char buf[4096]; size_t n; int rc = 0;
-    while ((n = fread(buf, 1, sizeof buf, in)) > 0)
-        if (fwrite(buf, 1, n, out) != n) { rc = -3; break; }   // escrita incompleta
-    if (ferror(in)) rc = -4;                      // a leitura terminou por erro?
-    if (fclose(out) != 0) rc = -5;                // o descarregamento falhou?
+    unsigned char buf[4096]; size_t n; int rc = 0;       // rc = "resultado": começa em 0 (sucesso)
+    while ((n = fread(buf, 1, sizeof buf, in)) > 0)      // Passo 2
+        if (fwrite(buf, 1, n, out) != n) { rc = -3; break; }   // Passo 3
+    if (ferror(in)) rc = -4;                             // Passo 4
+    if (fclose(out) != 0) rc = -5;
     fclose(in);
     return rc;
 }
 ```
 
-Testado: `copia("dados.bin", "copia.bin")` devolveu `0` e `cmp` confirmou que os arquivos são **idênticos**; `copia("nada", "x")` devolveu `-1`. Os blocos de **4096 bytes** são o truque de eficiência: poucas chamadas grandes em vez de milhares de pequenas. Em funções com vários recursos, o padrão `goto limpeza` de [[Controle de Fluxo em C]] evita repetir os `fclose`.
+### Tabela dos códigos de retorno
+
+| Retorno | Significa | Onde acontece |
+|---|---|---|
+| `0` | **sucesso** | nenhum `rc` foi alterado |
+| `-1` | não abriu a **origem** | `fopen(de, "rb")` |
+| `-2` | não abriu o **destino** | `fopen(para, "wb")` |
+| `-3` | gravação **incompleta** | `fwrite` devolveu menos que `n` |
+| `-4` | erro **ao ler** | `ferror(in)` |
+| `-5` | falha ao **fechar** o destino | `fclose(out)` |
+
+Quem chama a função decide o que fazer: `if (copia("a", "b") != 0) { /* avisar o usuário */ }`.
+
+### Testado
+
+`copia("dados.bin", "copia.bin")` devolveu `0` e o `cmp` confirmou arquivos **idênticos**; `copia("nada", "x")` devolveu `-1`. O tamanho de **4096 bytes** é o "truque" de eficiência: **poucas chamadas grandes** são muito mais rápidas que milhares de chamadas de 1 byte. Quando há **muitos recursos** para liberar em cada saída, o padrão `goto limpeza` de [[Tratamento de Erros em C]] evita repetir os `fclose` (aqui são só dois, então o `if` direto é mais claro).
 
 ---
 
