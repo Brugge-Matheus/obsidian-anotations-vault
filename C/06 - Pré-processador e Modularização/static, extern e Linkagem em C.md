@@ -15,11 +15,11 @@ source: "Padrão ISO C (C17 §6.2: escopo, tempo de vida, linkagem; §6.7.1: cla
 
 # 🧭 1. Três conceitos que não se misturam
 
-| Conceito | Pergunta que responde | Exemplos de respostas |
-|---|---|---|
-| **Escopo** (*scope*) | **Onde no código** o nome pode ser usado? | bloco `{ }`, função, arquivo |
-| **Tempo de vida** (*storage duration*) | **Por quanto tempo** o objeto existe na memória? | **automático** (durante o bloco), **estático** (o programa inteiro), **alocado** (`malloc` até `free`) |
-| **Linkagem** (*linkage*) | O **mesmo nome** em **arquivos diferentes** refere-se ao **mesmo objeto**? | **externa** (sim, compartilhado), **interna** (só neste arquivo), **nenhuma** (locais) |
+| Conceito                               | Pergunta que responde                                                      | Exemplos de respostas                                                                                  |
+| -------------------------------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------ |
+| **Escopo** (*scope*)                   | **Onde no código** o nome pode ser usado?                                  | bloco `{ }`, função, arquivo                                                                           |
+| **Tempo de vida** (*storage duration*) | **Por quanto tempo** o objeto existe na memória?                           | **automático** (durante o bloco), **estático** (o programa inteiro), **alocado** (`malloc` até `free`) |
+| **Linkagem** (*linkage*)               | O **mesmo nome** em **arquivos diferentes** refere-se ao **mesmo objeto**? | **externa** (sim, compartilhado), **interna** (só neste arquivo), **nenhuma** (locais)                 |
 
 > 💡 **Linkagem:** a regra que diz se um nome declarado em um arquivo `.c` **é visível para o linker** e, portanto, **pode ser usado por outros arquivos**. Com **linkagem externa**, todos os `.c` que declaram o nome falam do **mesmo** objeto. Com **linkagem interna**, cada `.c` tem o **seu próprio** objeto, que ninguém de fora enxerga.
 

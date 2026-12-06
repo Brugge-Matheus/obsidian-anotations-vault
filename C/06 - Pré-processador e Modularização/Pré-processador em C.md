@@ -214,14 +214,14 @@ LOG("valor=%d", 42);        // saída medida: [pp1.c:21] valor=42
 
 Alguns nomes já existem, preenchidos pelo compilador:
 
-| Macro | Valor |
-|---|---|
-| `__FILE__` | nome do arquivo (`"pp1.c"`) |
-| `__LINE__` | número da linha atual (inteiro) |
-| `__DATE__`, `__TIME__` | data e hora da compilação |
-| `__STDC_VERSION__` | versão do padrão: **`201710L`** com `-std=c17` |
-| `__func__` | nome da **função** atual (não é macro, é variável do compilador; `"main"`) |
-| `__GNUC__`, `__linux__`, `__x86_64__` | compilador, SO e arquitetura (extensões do GCC; veja `gcc -dM -E`) |
+| Macro                                 | Valor                                                                      |
+| ------------------------------------- | -------------------------------------------------------------------------- |
+| `__FILE__`                            | nome do arquivo (`"pp1.c"`)                                                |
+| `__LINE__`                            | número da linha atual (inteiro)                                            |
+| `__DATE__`, `__TIME__`                | data e hora da compilação                                                  |
+| `__STDC_VERSION__`                    | versão do padrão: **`201710L`** com `-std=c17`                             |
+| `__func__`                            | nome da **função** atual (não é macro, é variável do compilador; `"main"`) |
+| `__GNUC__`, `__linux__`, `__x86_64__` | compilador, SO e arquitetura (extensões do GCC; veja `gcc -dM -E`)         |
 
 `__FILE__` e `__LINE__` são o que torna o `LOG` e o `assert` úteis: **cada chamada** informa **onde** ela está. Uma **função** não saberia de qual linha foi chamada; esse é o principal caso em que a macro **ganha** da função.
 

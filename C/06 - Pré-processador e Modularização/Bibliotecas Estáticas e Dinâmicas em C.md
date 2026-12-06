@@ -20,12 +20,12 @@ source: "Manual do GNU binutils (ar, nm, readelf) e do GCC/ld (-l, -L, -shared, 
 
 Você já usa uma: a **biblioteca C padrão** (`libc`), que fornece `printf`, `malloc`, `strlen`... O `gcc` a liga **sem você pedir**. As outras (matemática `libm`, *threads*, `zlib`, `sqlite`...) precisam ser **pedidas**.
 
-| | **Estática** (`.a`) | **Dinâmica / compartilhada** (`.so`) |
-|---|---|---|
-| Nome no Linux | `libNOME.a` (*archive*) | `libNOME.so` (*shared object*) |
-| Nome no Windows | `.lib` | `.dll` |
-| Quando o código entra no programa | na **linkagem** (cópia) | na **execução** (carregamento) |
-| Tipo de arquivo | **arquivo de objetos** (um "zip" de `.o`) | objeto ELF independente |
+|                                   | **Estática** (`.a`)                       | **Dinâmica / compartilhada** (`.so`) |
+| --------------------------------- | ----------------------------------------- | ------------------------------------ |
+| Nome no Linux                     | `libNOME.a` (*archive*)                   | `libNOME.so` (*shared object*)       |
+| Nome no Windows                   | `.lib`                                    | `.dll`                               |
+| Quando o código entra no programa | na **linkagem** (cópia)                   | na **execução** (carregamento)       |
+| Tipo de arquivo                   | **arquivo de objetos** (um "zip" de `.o`) | objeto ELF independente              |
 
 ---
 
