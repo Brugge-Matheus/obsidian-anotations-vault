@@ -52,15 +52,15 @@ if (f == NULL) {
 
 O segundo argumento diz **o que você pretende fazer**. Testado cada um:
 
-| Modo | Para quê | Se o arquivo **existe** | Se **não existe** |
-|---|---|---|---|
-| **`"r"`** | **ler** | abre (posição no início) | **`NULL`** |
-| **`"w"`** | **escrever** | **apaga o conteúdo** (trunca) | cria |
-| **`"a"`** | **acrescentar** (*append*) | escreve **no final**, sem apagar | cria |
-| **`"r+"`** | ler **e** escrever | abre, **sem apagar** | `NULL` |
-| **`"w+"`** | ler e escrever | **apaga o conteúdo** | cria |
-| **`"a+"`** | ler e acrescentar | escreve no final | cria |
-| **`"wx"`** (C11) | escrever, **só se não existir** | **`NULL`** (não sobrescreve) | cria |
+| Modo             | Para quê                        | Se o arquivo **existe**          | Se **não existe** |
+| ---------------- | ------------------------------- | -------------------------------- | ----------------- |
+| **`"r"`**        | **ler**                         | abre (posição no início)         | **`NULL`**        |
+| **`"w"`**        | **escrever**                    | **apaga o conteúdo** (trunca)    | cria              |
+| **`"a"`**        | **acrescentar** (*append*)      | escreve **no final**, sem apagar | cria              |
+| **`"r+"`**       | ler **e** escrever              | abre, **sem apagar**             | `NULL`            |
+| **`"w+"`**       | ler e escrever                  | **apaga o conteúdo**             | cria              |
+| **`"a+"`**       | ler e acrescentar               | escreve no final                 | cria              |
+| **`"wx"`** (C11) | escrever, **só se não existir** | **`NULL`** (não sobrescreve)     | cria              |
 
 Acrescente **`b`** para **binário** (`"rb"`, `"wb"`, `"ab"`; seção 5). Resultado de uma sequência de testes sobre o mesmo arquivo:
 
@@ -309,13 +309,13 @@ fputc('Z', f);                        // sobrescreve o 'b'
 
 Cada passo pode falhar. O padrão de cuidado:
 
-| Operação | Como detectar | Causas comuns |
-|---|---|---|
-| `fopen` | devolve **`NULL`** | não existe, sem permissão, pasta inexistente |
-| `fgets` / `fgetc` | `NULL` / `EOF` | fim do arquivo **ou** erro (`feof` × `ferror`) |
-| `fread` | devolveu **menos** que o pedido | fim ou erro |
-| `fwrite` | devolveu **menos** que o pedido | disco cheio, erro de E/S |
-| **`fclose`** | devolve **`EOF`** (não zero) | falha ao descarregar o buffer |
+| Operação          | Como detectar                   | Causas comuns                                  |
+| ----------------- | ------------------------------- | ---------------------------------------------- |
+| `fopen`           | devolve **`NULL`**              | não existe, sem permissão, pasta inexistente   |
+| `fgets` / `fgetc` | `NULL` / `EOF`                  | fim do arquivo **ou** erro (`feof` × `ferror`) |
+| `fread`           | devolveu **menos** que o pedido | fim ou erro                                    |
+| `fwrite`          | devolveu **menos** que o pedido | disco cheio, erro de E/S                       |
+| **`fclose`**      | devolve **`EOF`** (não zero)    | falha ao descarregar o buffer                  |
 
 Usar um `FILE *` **`NULL`** é erro grave: `fgets(b, 8, NULL)` (depois de um `fopen` que falhou e não foi conferido) deu **`Segmentation fault`** (código de saída 139) no teste.
 

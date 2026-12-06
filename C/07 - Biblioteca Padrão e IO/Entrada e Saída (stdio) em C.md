@@ -35,13 +35,13 @@ Todo programa C começa com três streams prontos para uso:
 
 A maior parte das funções vem em **pares**: uma versão para o **teclado/tela** e outra para **qualquer stream** (com um `f` na frente e o `FILE *` como parâmetro):
 
-| Para o terminal | Para qualquer stream | Para uma string (em memória) |
-|---|---|---|
-| `printf(fmt, ...)` | `fprintf(stream, fmt, ...)` | `sprintf` / **`snprintf`**`(buf, tam, fmt, ...)` |
-| `scanf(fmt, ...)` | `fscanf(stream, fmt, ...)` | `sscanf(str, fmt, ...)` |
-| `puts(s)`, `putchar(c)` | `fputs(s, stream)`, `fputc(c, stream)` | — |
-| `getchar()` | `fgetc(stream)` | — |
-| — | `fgets(buf, tam, stream)` | — |
+| Para o terminal         | Para qualquer stream                   | Para uma string (em memória)                     |
+| ----------------------- | -------------------------------------- | ------------------------------------------------ |
+| `printf(fmt, ...)`      | `fprintf(stream, fmt, ...)`            | `sprintf` / **`snprintf`**`(buf, tam, fmt, ...)` |
+| `scanf(fmt, ...)`       | `fscanf(stream, fmt, ...)`             | `sscanf(str, fmt, ...)`                          |
+| `puts(s)`, `putchar(c)` | `fputs(s, stream)`, `fputc(c, stream)` | —                                                |
+| `getchar()`             | `fgetc(stream)`                        | —                                                |
+| —                       | `fgets(buf, tam, stream)`              | —                                                |
 
 Ou seja, `printf("x")` equivale a `fprintf(stdout, "x")`, e `scanf(...)` equivale a `fscanf(stdin, ...)`. O mesmo conhecimento vale para arquivos.
 
