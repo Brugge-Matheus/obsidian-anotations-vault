@@ -13,7 +13,7 @@ source: "Manual do GNU Make 4.3 (regras, variáveis, variáveis automáticas, re
 
 ---
 
-# 🧱 1. O que é "build"
+#  1. O que é "build"
 
 > 💡 **Build (construção):** o conjunto de passos que transforma o **código-fonte** (`.c`, `.h`) no **programa pronto** (o executável ou a biblioteca). Em C, são as fases que já vimos em [[Fases da Compilação]]: **pré-processar → compilar → montar** (cada `.c` vira um `.o`) e depois **linkar** (os `.o` viram um executável).
 
@@ -21,7 +21,7 @@ Pense numa **cozinha**: o prato final (o executável) é feito de várias **prep
 
 ---
 
-# 😩 2. O problema: compilar à mão não escala
+# 2. O problema: compilar à mão não escala
 
 Um projeto com 3 arquivos já exige uma sequência de comandos:
 
@@ -72,11 +72,11 @@ alvo: dependência1 dependência2
    ⇥  gcc main.o saudacao.o -o hello   ← RECEITA (começa com TAB)
 ```
 
-| Parte | O que é | Leitura em português |
-|---|---|---|
-| **Alvo** (*target*) | o que a regra **constrói**; geralmente um arquivo | "para ter `hello`..." |
-| **Dependências** (*prerequisites*) | os arquivos de que o alvo **precisa** | "...eu preciso de `main.o` e `saudacao.o`" |
-| **Receita** (*recipe*) | os comandos de shell que **produzem** o alvo | "...e então rodo `gcc ...`" |
+| Parte                              | O que é                                           | Leitura em português                       |
+| ---------------------------------- | ------------------------------------------------- | ------------------------------------------ |
+| **Alvo** (*target*)                | o que a regra **constrói**; geralmente um arquivo | "para ter `hello`..."                      |
+| **Dependências** (*prerequisites*) | os arquivos de que o alvo **precisa**             | "...eu preciso de `main.o` e `saudacao.o`" |
+| **Receita** (*recipe*)             | os comandos de shell que **produzem** o alvo      | "...e então rodo `gcc ...`"                |
 
 > ⚠️ **A receita começa com TAB, não com espaços.** Com espaços o `make` falha com `*** missing separator. Stop.` (medido). Configure o editor para **não** trocar o TAB por espaços nos `Makefile`s.
 
