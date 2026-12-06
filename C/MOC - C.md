@@ -7,7 +7,7 @@ tags:
 # C — Mapa de Conteúdo
 
 > **Versão de referência:** C23 (ISO/IEC 9899:2024). Diferenças para C99/C11 serão destacadas quando importarem.
-> **Status:** em andamento 🔄 — módulos 01 (Introdução) e 02 (Fundamentos) completos ✅ · módulo 03 (Arrays, Strings e Funções) completo ✅ · módulo 04 (Ponteiros e Memória) completo ✅ · módulo 05 (Tipos Compostos) completo ✅ · módulo 06 (Pré-processador e Modularização) completo ✅
+> **Status:** em andamento 🔄 — módulos 01 (Introdução) e 02 (Fundamentos) completos ✅ · módulo 03 (Arrays, Strings e Funções) completo ✅ · módulo 04 (Ponteiros e Memória) completo ✅ · módulo 05 (Tipos Compostos) completo ✅ · módulo 06 (Pré-processador e Modularização) completo ✅ · módulo 07 (Biblioteca Padrão e IO) completo ✅
 
 ---
 
@@ -79,10 +79,10 @@ tags:
 
 | # | Nota | Em uma linha | Status |
 | --- | --- | --- | --- |
-| 35 | `stdio`: Entrada e Saída | `printf`, `scanf`, buffers, `fgets` | ⏳ |
-| 36 | Arquivos | `fopen`, `fread`, `fwrite`, modos, `FILE *` | ⏳ |
-| 37 | `stdlib` e Utilitários | `qsort`, `atoi`/`strtol`, `exit`, `rand` | ⏳ |
-| 38 | Tratamento de Erros | `errno`, códigos de retorno, `perror` | ⏳ |
+| 35 | [[Entrada e Saída (stdio) em C]] | `printf`, `scanf`, buffering, `fgets`, `getline`, redirecionamento | ✅ |
+| 36 | [[Arquivos em C]] | `fopen`, modos, `fread`/`fwrite`, `fseek`, `feof`, binário × texto | ✅ |
+| 37 | [[stdlib e Utilitários em C]] | `strtol`, `rand`/`srand`, `exit`/`atexit`, `qsort`/`bsearch`, `math.h`, `time.h` | ✅ |
+| 38 | [[Tratamento de Erros em C]] | `errno`, `perror`, convenções de retorno, `goto limpeza`, código de saída | ✅ |
 
 ## 08 · C e o Sistema Operacional
 

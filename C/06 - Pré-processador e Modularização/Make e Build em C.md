@@ -7,7 +7,7 @@ source: "Manual do GNU Make 4.3 (regras, variáveis, variáveis automáticas, re
 ---
 # Make e Build em C
 
-📚 **Referência:** manual do GNU Make e do GCC (`-MMD`, `-MP`); todos os `Makefile`s e saídas abaixo foram **executados** com GNU Make 4.3 e `gcc` 13.3 | Anterior: [[Bibliotecas Estáticas e Dinâmicas em C]] | Próxima: *stdio: Entrada e Saída* (módulo 07) | Visão geral do papel do `make` em [[Arquivos de Cabeçalho e o Modelo de Execução]]
+📚 **Referência:** manual do GNU Make e do GCC (`-MMD`, `-MP`); todos os `Makefile`s e saídas abaixo foram **executados** com GNU Make 4.3 e `gcc` 13.3 | Anterior: [[Bibliotecas Estáticas e Dinâmicas em C]] | Próxima: [[Entrada e Saída (stdio) em C]] (módulo 07) | Visão geral do papel do `make` em [[Arquivos de Cabeçalho e o Modelo de Execução]]
 
 > 🧭 **Como ler esta nota:** ela vai do **zero**. Primeiro, **o que é "build"** e por que fazê-lo à mão não funciona. Depois, **o que é o `make`** e a **anatomia de uma regra**. A parte central explica **como o `make` decide** o que refazer (o *grafo* e as *datas*) e acompanha **um projeto pequeno passo a passo**, com a saída real de cada situação. Só então entram **variáveis**, **regras de padrão**, **`.PHONY`**, o problema dos **cabeçalhos** e a **estrutura de um projeto de verdade** (`src/`, `include/`, `build/`).
 
