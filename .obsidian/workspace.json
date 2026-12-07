@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "C/07 - Biblioteca Padrão e IO/Arquivos em C.md",
+                "file": "C/MOC - C.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Arquivos em C"
+              "title": "MOC - C"
             }
           },
           {
@@ -211,15 +211,16 @@
   },
   "active": "955126dbecef9e79",
   "lastOpenFiles": [
-    "C/MOC - C.md",
-    "C/07 - Biblioteca Padrão e IO/Arquivos em C.md",
     "C/07 - Biblioteca Padrão e IO/Tratamento de Erros em C.md",
+    "Nginx/Fundamentos/Socket.md",
+    "GO/06 - Tratamento de Erros/O Padrão error em Go.md",
+    "C/MOC - C.md",
+    "C/07 - Biblioteca Padrão e IO/stdlib e Utilitários em C.md",
+    "C/07 - Biblioteca Padrão e IO/Arquivos em C.md",
     "C/07 - Biblioteca Padrão e IO/Entrada e Saída (stdio) em C.md",
     "Sistemas Operacionais/Hardware/Dispositivos de IO.md",
-    "Nginx/Fundamentos/Socket.md",
     "Sistemas Operacionais/Conceitos Fundamentais/Arquivos.md",
     "Sistemas Operacionais/MOC - Sistemas Operacionais.md",
-    "C/07 - Biblioteca Padrão e IO/stdlib e Utilitários em C.md",
     "C/06 - Pré-processador e Modularização/Make e Build em C.md",
     "C/06 - Pré-processador e Modularização/Arquivos de Cabeçalho em C.md",
     "C/06 - Pré-processador e Modularização/Bibliotecas Estáticas e Dinâmicas em C.md",
@@ -236,7 +237,6 @@
     "C/03 - Arrays, Strings e Funções/Strings em C.md",
     "C/04 - Ponteiros e Memória/Erros Clássicos de Memória em C.md",
     "C/03 - Arrays, Strings e Funções/Funções Variádicas em C.md",
-    "C/04 - Ponteiros e Memória/Alocação Dinâmica em C.md",
     "C/05 - Tipos Compostos",
     "C/04 - Ponteiros e Memória",
     "C/03 - Arrays, Strings e Funções",

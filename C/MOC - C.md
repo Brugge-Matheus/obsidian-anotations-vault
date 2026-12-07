@@ -77,12 +77,12 @@ tags:
 
 ## 07 · Biblioteca Padrão e IO
 
-| # | Nota | Em uma linha | Status |
-| --- | --- | --- | --- |
-| 35 | [[Entrada e Saída (stdio) em C]] | `printf`, `scanf`, buffering, `fgets`, `getline`, redirecionamento | ✅ |
-| 36 | [[Arquivos em C]] | `fopen`, modos, `fread`/`fwrite`, `fseek`, `feof`, binário × texto | ✅ |
-| 37 | [[stdlib e Utilitários em C]] | `strtol`, `rand`/`srand`, `exit`/`atexit`, `qsort`/`bsearch`, `math.h`, `time.h` | ✅ |
-| 38 | [[Tratamento de Erros em C]] | `errno`, `perror`, convenções de retorno, `goto limpeza`, código de saída | ✅ |
+| #   | Nota                             | Em uma linha                                                                     | Status |
+| --- | -------------------------------- | -------------------------------------------------------------------------------- | ------ |
+| 35  | [[Entrada e Saída (stdio) em C]] | `printf`, `scanf`, buffering, `fgets`, `getline`, redirecionamento               | ✅      |
+| 36  | [[Arquivos em C]]                | `fopen`, modos, `fread`/`fwrite`, `fseek`, `feof`, binário × texto               | ✅      |
+| 37  | [[stdlib e Utilitários em C]]    | `strtol`, `rand`/`srand`, `exit`/`atexit`, `qsort`/`bsearch`, `math.h`, `time.h` | ✅      |
+| 38  | [[Tratamento de Erros em C]]     | `errno`, `perror`, convenções de retorno, `goto limpeza`, código de saída        | ✅      |
 
 ## 08 · C e o Sistema Operacional
 

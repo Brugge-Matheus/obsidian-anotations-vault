@@ -253,12 +253,12 @@ FALHOU (codigo 1)
 
 Nem todo problema é um "erro" a tratar. Convém distinguir:
 
-| | **Erro de execução** (esperado) | **Erro de programação** (bug) |
-|---|---|---|
-| Exemplos | arquivo não existe, rede caiu, usuário digitou letra, disco cheio | índice fora do limite, ponteiro `NULL` desreferenciado, *use-after-free* |
-| Quem causa | o **ambiente** ou o usuário | o **programador** |
-| O que fazer | **tratar**: conferir retorno, avisar, tentar de novo | **corrigir o código**; durante o desenvolvimento, **`assert`** + *sanitizers* |
-| Ferramentas | `if`, `errno`, `perror`, códigos de status | `assert`, `-Wall -Wextra`, ASan/UBSan, `valgrind` ([[Erros Clássicos de Memória em C]]) |
+|             | **Erro de execução** (esperado)                                   | **Erro de programação** (bug)                                                           |
+| ----------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| Exemplos    | arquivo não existe, rede caiu, usuário digitou letra, disco cheio | índice fora do limite, ponteiro `NULL` desreferenciado, *use-after-free*                |
+| Quem causa  | o **ambiente** ou o usuário                                       | o **programador**                                                                       |
+| O que fazer | **tratar**: conferir retorno, avisar, tentar de novo              | **corrigir o código**; durante o desenvolvimento, **`assert`** + *sanitizers*           |
+| Ferramentas | `if`, `errno`, `perror`, códigos de status                        | `assert`, `-Wall -Wextra`, ASan/UBSan, `valgrind` ([[Erros Clássicos de Memória em C]]) |
 
 ```c
 assert(i < n);                          // "isto NUNCA deveria acontecer" (some com -DNDEBUG)

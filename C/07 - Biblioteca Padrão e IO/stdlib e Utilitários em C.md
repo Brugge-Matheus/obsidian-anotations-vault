@@ -17,20 +17,20 @@ source: "Padrão ISO C (C17 §7.22: <stdlib.h>; §7.12 <math.h>; §7.27 <time.h>
 
 > 💡 **Biblioteca padrão de C:** o conjunto de funções que **todo compilador C** oferece (definidas pelo padrão ISO), organizado em **cabeçalhos**. Você faz `#include <cabeçalho.h>` para **declará-las**; o código já está na **`libc`**, que o `gcc` liga sozinho ([[Bibliotecas Estáticas e Dinâmicas em C]]).
 
-| Cabeçalho | O que oferece | Onde está na vault |
-|---|---|---|
-| `<stdio.h>` | entrada e saída, arquivos | [[Entrada e Saída (stdio) em C]], [[Arquivos em C]] |
-| **`<stdlib.h>`** | **conversões, aleatórios, `exit`, `qsort`, `malloc`** | **esta nota** |
-| `<string.h>` | `strlen`, `strcpy`, `memcpy`... | [[Strings em C]] |
-| `<ctype.h>` | `isdigit`, `toupper`... | [[Strings em C]] |
-| `<math.h>` | `sqrt`, `pow`, `floor`... | seção 8 |
-| `<time.h>` | data, hora, `clock` | seção 8 |
-| `<limits.h>`, `<float.h>` | limites dos tipos (`INT_MAX`, `DBL_EPSILON`) | seção 8 |
-| `<stdint.h>`, `<stdbool.h>`, `<stddef.h>` | `uint32_t`, `bool`, `size_t`, `NULL` | [[Tipos de Dados em C]] |
-| `<errno.h>` | variável `errno` e códigos de erro | [[Tratamento de Erros em C]] |
-| `<assert.h>` | `assert` | [[Pré-processador em C]] |
-| `<stdarg.h>` | funções variádicas | [[Funções Variádicas em C]] |
-| `<signal.h>`, `<setjmp.h>` | sinais, saltos não locais | módulo *C e o Sistema Operacional* |
+| Cabeçalho                                 | O que oferece                                         | Onde está na vault                                  |
+| ----------------------------------------- | ----------------------------------------------------- | --------------------------------------------------- |
+| `<stdio.h>`                               | entrada e saída, arquivos                             | [[Entrada e Saída (stdio) em C]], [[Arquivos em C]] |
+| **`<stdlib.h>`**                          | **conversões, aleatórios, `exit`, `qsort`, `malloc`** | **esta nota**                                       |
+| `<string.h>`                              | `strlen`, `strcpy`, `memcpy`...                       | [[Strings em C]]                                    |
+| `<ctype.h>`                               | `isdigit`, `toupper`...                               | [[Strings em C]]                                    |
+| `<math.h>`                                | `sqrt`, `pow`, `floor`...                             | seção 8                                             |
+| `<time.h>`                                | data, hora, `clock`                                   | seção 8                                             |
+| `<limits.h>`, `<float.h>`                 | limites dos tipos (`INT_MAX`, `DBL_EPSILON`)          | seção 8                                             |
+| `<stdint.h>`, `<stdbool.h>`, `<stddef.h>` | `uint32_t`, `bool`, `size_t`, `NULL`                  | [[Tipos de Dados em C]]                             |
+| `<errno.h>`                               | variável `errno` e códigos de erro                    | [[Tratamento de Erros em C]]                        |
+| `<assert.h>`                              | `assert`                                              | [[Pré-processador em C]]                            |
+| `<stdarg.h>`                              | funções variádicas                                    | [[Funções Variádicas em C]]                         |
+| `<signal.h>`, `<setjmp.h>`                | sinais, saltos não locais                             | módulo *C e o Sistema Operacional*                  |
 
 ---
 
