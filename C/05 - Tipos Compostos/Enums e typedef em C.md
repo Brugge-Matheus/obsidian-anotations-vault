@@ -6,7 +6,7 @@ source: "Padrão ISO C (C17/C23: enum, typedef, tipos incompletos/opacos); exper
 ---
 # Enums e `typedef` em C
 
-📚 **Referência:** Padrão ISO C (C17/C23) e experimentos reais com `gcc` 13.3 | Anterior: [[Unions em C]] | Próxima: [[Campos de Bits e Máscaras em C]] | Introdução rápida ao `enum` em [[Variáveis e Constantes em C]]
+📚 **Referência:** Padrão ISO C (C17/C23) e experimentos reais com `gcc` 13.3 | Anterior: [[Unions em C]] | Próxima: [[Operações com Bits em C]] | Introdução rápida ao `enum` em [[Variáveis e Constantes em C]]
 
 > 🧭 **Como ler esta nota:** duas ferramentas que servem para **dar nomes**: o `enum` dá nomes a **valores** (constantes legíveis em vez de "números mágicos") e o `typedef` dá nomes a **tipos** (apelidos). A primeira parte cobre o `enum` (valores, `switch` verificado, **flags**), a segunda o `typedef` (structs, ponteiros para função, **tipos opacos**) e a última junta os dois, com armadilhas e exercícios.
 

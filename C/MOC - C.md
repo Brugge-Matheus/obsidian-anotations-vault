@@ -63,55 +63,56 @@ tags:
 | 26  | [[Alinhamento e Padding em C]]     | Por que `sizeof(struct)` > soma dos campos; `offsetof`, `packed`          | ✅      |
 | 27  | [[Unions em C]]                    | Mesma memória, vários tipos; *tagged union*, *type punning*, *endianness* | ✅      |
 | 28  | [[Enums e typedef em C]]           | Constantes nomeadas, flags, apelidos de tipos, tipo opaco                 | ✅      |
-| 29  | [[Campos de Bits e Máscaras em C]] | *Bit-fields*, máscaras e *shifts*, protocolos, `volatile` e registradores | ✅      |
+| 29  | [[Operações com Bits em C]]        | `&` `\|` `^` `~` `<<` `>>`, complemento de dois, promoção inteira, *set/clear/toggle/test*, receitas | ✅      |
+| 30  | [[Campos de Bits e Máscaras em C]] | *Bit-fields*, máscaras e *shifts*, protocolos, `volatile` e registradores | ✅      |
 
 ## 06 · Pré-processador e Modularização
 
 | #   | Nota                                       | Em uma linha                                                                 | Status |
 | --- | ------------------------------------------ | ---------------------------------------------------------------------------- | ------ |
-| 30  | [[Pré-processador em C]]                   | `#include`, `#define`, macros (`#`, `##`, X-macro), `#ifdef`, `-D`, `assert` | ✅      |
-| 31  | [[Arquivos de Cabeçalho em C]]             | `.h` × `.c`, *header guards*, declaração × definição, declaração antecipada  | ✅      |
-| 32  | [[static, extern e Linkagem em C]]         | Escopo × tempo de vida × linkagem, `static` local e global, `nm`             | ✅      |
-| 33  | [[Bibliotecas Estáticas e Dinâmicas em C]] | `.a`, `.so`, `-fPIC`, `-l`/`-L`/`-I`, `rpath`, `ldd`                         | ✅      |
-| 34  | [[Make e Build em C]]                      | `Makefile`, dependências automáticas (`-MMD`), `.PHONY`, `-j`                | ✅      |
+| 31  | [[Pré-processador em C]]                   | `#include`, `#define`, macros (`#`, `##`, X-macro), `#ifdef`, `-D`, `assert` | ✅      |
+| 32  | [[Arquivos de Cabeçalho em C]]             | `.h` × `.c`, *header guards*, declaração × definição, declaração antecipada  | ✅      |
+| 33  | [[static, extern e Linkagem em C]]         | Escopo × tempo de vida × linkagem, `static` local e global, `nm`             | ✅      |
+| 34  | [[Bibliotecas Estáticas e Dinâmicas em C]] | `.a`, `.so`, `-fPIC`, `-l`/`-L`/`-I`, `rpath`, `ldd`                         | ✅      |
+| 35  | [[Make e Build em C]]                      | `Makefile`, dependências automáticas (`-MMD`), `.PHONY`, `-j`                | ✅      |
 
 ## 07 · Biblioteca Padrão e IO
 
 | #   | Nota                             | Em uma linha                                                                     | Status |
 | --- | -------------------------------- | -------------------------------------------------------------------------------- | ------ |
-| 35  | [[Entrada e Saída (stdio) em C]] | `printf`, `scanf`, buffering, `fgets`, `getline`, redirecionamento               | ✅      |
-| 36  | [[Arquivos em C]]                | `fopen`, modos, `fread`/`fwrite`, `fseek`, `feof`, binário × texto               | ✅      |
-| 37  | [[stdlib e Utilitários em C]]    | `strtol`, `rand`/`srand`, `exit`/`atexit`, `qsort`/`bsearch`, `math.h`, `time.h` | ✅      |
-| 38  | [[Tratamento de Erros em C]]     | `errno`, `perror`, convenções de retorno, `goto limpeza`, código de saída        | ✅      |
+| 36  | [[Entrada e Saída (stdio) em C]] | `printf`, `scanf`, buffering, `fgets`, `getline`, redirecionamento               | ✅      |
+| 37  | [[Arquivos em C]]                | `fopen`, modos, `fread`/`fwrite`, `fseek`, `feof`, binário × texto               | ✅      |
+| 38  | [[stdlib e Utilitários em C]]    | `strtol`, `rand`/`srand`, `exit`/`atexit`, `qsort`/`bsearch`, `math.h`, `time.h` | ✅      |
+| 39  | [[Tratamento de Erros em C]]     | `errno`, `perror`, convenções de retorno, `goto limpeza`, código de saída        | ✅      |
 
 ## 08 · C e o Sistema Operacional
 
 | # | Nota | Em uma linha | Status |
 | --- | --- | --- | --- |
-| 39 | Chamadas de Sistema em C | `open`, `read`, `write`, a ponte entre `libc` e kernel | ⏳ |
-| 40 | Processos | `fork`, `exec`, `wait` | ⏳ |
-| 41 | Threads (pthreads) | `pthread_create`, mutexes, variáveis de condição | ⏳ |
-| 42 | Sinais | `signal`, `sigaction`, tratadores | ⏳ |
-| 43 | Pipes e Sockets | Comunicação entre processos e pela rede | ⏳ |
+| 40 | Chamadas de Sistema em C | `open`, `read`, `write`, a ponte entre `libc` e kernel | ⏳ |
+| 41 | Processos | `fork`, `exec`, `wait` | ⏳ |
+| 42 | Threads (pthreads) | `pthread_create`, mutexes, variáveis de condição | ⏳ |
+| 43 | Sinais | `signal`, `sigaction`, tratadores | ⏳ |
+| 44 | Pipes e Sockets | Comunicação entre processos e pela rede | ⏳ |
 
 ## 09 · C por Dentro
 
 | # | Nota | Em uma linha | Status |
 | --- | --- | --- | --- |
-| 44 | Layout de Memória de um Programa | `text`, `data`, `bss`, *heap*, *stack* | ⏳ |
-| 45 | Comportamento Indefinido | UB, por que importa, como o compilador o explora | ⏳ |
-| 46 | Convenção de Chamada e ABI | Como argumentos e retorno passam, *stack frame* | ⏳ |
-| 47 | Do C ao Assembly | Ler a saída do compilador, otimizações (`-O2`) | ⏳ |
-| 48 | Endianness e Representação | *Little/big endian*, complemento de dois, ponto flutuante | ⏳ |
+| 45 | Layout de Memória de um Programa | `text`, `data`, `bss`, *heap*, *stack* | ⏳ |
+| 46 | Comportamento Indefinido | UB, por que importa, como o compilador o explora | ⏳ |
+| 47 | Convenção de Chamada e ABI | Como argumentos e retorno passam, *stack frame* | ⏳ |
+| 48 | Do C ao Assembly | Ler a saída do compilador, otimizações (`-O2`) | ⏳ |
+| 49 | Endianness e Representação | *Little/big endian*, complemento de dois, ponto flutuante | ⏳ |
 
 ## 10 · Ferramentas e Depuração
 
 | # | Nota | Em uma linha | Status |
 | --- | --- | --- | --- |
-| 49 | GDB | Breakpoints, inspeção de memória, *core dumps* | ⏳ |
-| 50 | Valgrind e Sanitizers | `-fsanitize=address,undefined`, achar bugs de memória | ⏳ |
-| 51 | Warnings e Análise Estática | `-Wall -Wextra`, `clang-tidy`, `cppcheck` | ⏳ |
-| 52 | Testes em C | Testes simples, *asserts*, frameworks leves | ⏳ |
+| 50 | GDB | Breakpoints, inspeção de memória, *core dumps* | ⏳ |
+| 51 | Valgrind e Sanitizers | `-fsanitize=address,undefined`, achar bugs de memória | ⏳ |
+| 52 | Warnings e Análise Estática | `-Wall -Wextra`, `clang-tidy`, `cppcheck` | ⏳ |
+| 53 | Testes em C | Testes simples, *asserts*, frameworks leves | ⏳ |
 
 ---
 
