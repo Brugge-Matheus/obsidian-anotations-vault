@@ -34,14 +34,14 @@ tags:
 
 ## 03 · Arrays, Strings e Funções
 
-| #   | Nota                       | Em uma linha                                               | Status |
-| --- | -------------------------- | ---------------------------------------------------------- | ------ |
-| 12  | [[Arrays em C]]            | Declaração, laços, `sizeof`, memória contígua, limites, funções, listas de palavras (`names[][100]`) | ✅      |
-| 13  | [[Matrizes em C]]          | Arrays de arrays, *row-major*, `i×col+j`, percurso e *cache*, matriz em funções | ✅      |
-| 14  | [[Strings em C]]           | Terminador `\0`, `fgets`, listas de strings (`names[][100]` × `char *`), `<string.h>`, `snprintf`, UTF-8 | ✅      |
-| 15  | [[Funções em C]]           | Protótipos, `()` × `(void)`, por valor, retorno, pilha de chamadas, `static`, `inline` | ✅      |
-| 16  | [[Recursão em C]]          | Caso base, pilha de chamadas, estouro de pilha, custo, recursão de cauda | ✅      |
-| 17  | [[Funções Variádicas em C]] | `<stdarg.h>`, promoções de argumento, como `printf` funciona, `format` | ✅      |
+| #   | Nota                        | Em uma linha                                                                                             | Status |
+| --- | --------------------------- | -------------------------------------------------------------------------------------------------------- | ------ |
+| 12  | [[Arrays em C]]             | Declaração, laços, `sizeof`, memória contígua, limites, funções, listas de palavras (`names[][100]`)     | ✅      |
+| 13  | [[Matrizes em C]]           | Arrays de arrays, *row-major*, `i×col+j`, percurso e *cache*, matriz em funções                          | ✅      |
+| 14  | [[Strings em C]]            | Terminador `\0`, `fgets`, listas de strings (`names[][100]` × `char *`), `<string.h>`, `snprintf`, UTF-8 | ✅      |
+| 15  | [[Funções em C]]            | Protótipos, `()` × `(void)`, por valor, retorno, pilha de chamadas, `static`, `inline`                   | ✅      |
+| 16  | [[Recursão em C]]           | Caso base, pilha de chamadas, estouro de pilha, custo, recursão de cauda                                 | ✅      |
+| 17  | [[Funções Variádicas em C]] | `<stdarg.h>`, promoções de argumento, como `printf` funciona, `format`                                   | ✅      |
 
 ## 04 · Ponteiros e Memória
 
@@ -57,23 +57,23 @@ tags:
 
 ## 05 · Tipos Compostos
 
-| #   | Nota                       | Em uma linha                                               | Status |
-| --- | -------------------------- | ---------------------------------------------------------- | ------ |
-| 25  | [[Structs em C]]           | Campos, inicialização, cópia, valor × ponteiro, `->`, listas | ✅      |
-| 26  | [[Alinhamento e Padding em C]] | Por que `sizeof(struct)` > soma dos campos; `offsetof`, `packed` | ✅      |
-| 27  | [[Unions em C]]            | Mesma memória, vários tipos; *tagged union*, *type punning*, *endianness* | ✅      |
-| 28  | [[Enums e typedef em C]]   | Constantes nomeadas, flags, apelidos de tipos, tipo opaco  | ✅      |
+| #   | Nota                               | Em uma linha                                                              | Status |
+| --- | ---------------------------------- | ------------------------------------------------------------------------- | ------ |
+| 25  | [[Structs em C]]                   | Campos, inicialização, cópia, valor × ponteiro, `->`, listas              | ✅      |
+| 26  | [[Alinhamento e Padding em C]]     | Por que `sizeof(struct)` > soma dos campos; `offsetof`, `packed`          | ✅      |
+| 27  | [[Unions em C]]                    | Mesma memória, vários tipos; *tagged union*, *type punning*, *endianness* | ✅      |
+| 28  | [[Enums e typedef em C]]           | Constantes nomeadas, flags, apelidos de tipos, tipo opaco                 | ✅      |
 | 29  | [[Campos de Bits e Máscaras em C]] | *Bit-fields*, máscaras e *shifts*, protocolos, `volatile` e registradores | ✅      |
 
 ## 06 · Pré-processador e Modularização
 
-| # | Nota | Em uma linha | Status |
-| --- | --- | --- | --- |
-| 30 | [[Pré-processador em C]] | `#include`, `#define`, macros (`#`, `##`, X-macro), `#ifdef`, `-D`, `assert` | ✅ |
-| 31 | [[Arquivos de Cabeçalho em C]] | `.h` × `.c`, *header guards*, declaração × definição, declaração antecipada | ✅ |
-| 32 | [[static, extern e Linkagem em C]] | Escopo × tempo de vida × linkagem, `static` local e global, `nm` | ✅ |
-| 33 | [[Bibliotecas Estáticas e Dinâmicas em C]] | `.a`, `.so`, `-fPIC`, `-l`/`-L`/`-I`, `rpath`, `ldd` | ✅ |
-| 34 | [[Make e Build em C]] | `Makefile`, dependências automáticas (`-MMD`), `.PHONY`, `-j` | ✅ |
+| #   | Nota                                       | Em uma linha                                                                 | Status |
+| --- | ------------------------------------------ | ---------------------------------------------------------------------------- | ------ |
+| 30  | [[Pré-processador em C]]                   | `#include`, `#define`, macros (`#`, `##`, X-macro), `#ifdef`, `-D`, `assert` | ✅      |
+| 31  | [[Arquivos de Cabeçalho em C]]             | `.h` × `.c`, *header guards*, declaração × definição, declaração antecipada  | ✅      |
+| 32  | [[static, extern e Linkagem em C]]         | Escopo × tempo de vida × linkagem, `static` local e global, `nm`             | ✅      |
+| 33  | [[Bibliotecas Estáticas e Dinâmicas em C]] | `.a`, `.so`, `-fPIC`, `-l`/`-L`/`-I`, `rpath`, `ldd`                         | ✅      |
+| 34  | [[Make e Build em C]]                      | `Makefile`, dependências automáticas (`-MMD`), `.PHONY`, `-j`                | ✅      |
 
 ## 07 · Biblioteca Padrão e IO
 

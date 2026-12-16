@@ -108,10 +108,10 @@ if (fclose(f) != 0) perror("fclose");
 
 **2. Dados perdidos.** Os dados escritos ficam no **buffer** até o `fclose`/`fflush`. Teste com um programa que escreve `"dados importantes\n"` e **sai sem fechar**:
 
-| Como o programa terminou | Tamanho do arquivo |
-|---|---|
-| `_exit(0)` (sem passar pelo encerramento da `stdio`) | **0 bytes** (tudo perdido) |
-| `exit(0)` ou `return` de `main` | **18 bytes** (a `stdio` descarregou) |
+| Como o programa terminou                             | Tamanho do arquivo                   |
+| ---------------------------------------------------- | ------------------------------------ |
+| `_exit(0)` (sem passar pelo encerramento da `stdio`) | **0 bytes** (tudo perdido)           |
+| `exit(0)` ou `return` de `main`                      | **18 bytes** (a `stdio` descarregou) |
 
 Ou seja, um `return` normal "salva" você, mas um *crash* no meio (ou `abort`, `kill`) **perde** o que estava no buffer, como mostrado em [[Entrada e Saída (stdio) em C]].
 

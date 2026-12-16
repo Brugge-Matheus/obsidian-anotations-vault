@@ -31,12 +31,12 @@ Os dois primeiros usam ponteiros de **dados**. O terceiro é diferente e é o qu
 
 A mecânica (por valor, passar o endereço para alterar o original) está em [[Ponteiros em C]]. Aqui os **padrões de uso**:      
 
-| Padrão | Assinatura típica | Convenção |
-|---|---|---|
-| **Entrada** (só lê) | `size_t tamanho(const char *s)` | **`const T *`**: promete não alterar |
-| **Saída** | `int dividir(int a, int b, int *q)` | o **retorno** é o *status*; o **resultado** vai pelo ponteiro |
-| **Entrada e saída** | `void ordena(int *v, size_t n)` | altera o dado do chamador |
-| **Array + tamanho** | `double media(const double *v, size_t n)` | o tamanho vai **junto** ([[Arrays e Ponteiros em C]]) |
+| Padrão              | Assinatura típica                         | Convenção                                                     |
+| ------------------- | ----------------------------------------- | ------------------------------------------------------------- |
+| **Entrada** (só lê) | `size_t tamanho(const char *s)`           | **`const T *`**: promete não alterar                          |
+| **Saída**           | `int dividir(int a, int b, int *q)`       | o **retorno** é o *status*; o **resultado** vai pelo ponteiro |
+| **Entrada e saída** | `void ordena(int *v, size_t n)`           | altera o dado do chamador                                     |
+| **Array + tamanho** | `double media(const double *v, size_t n)` | o tamanho vai **junto** ([[Arrays e Ponteiros em C]])         |
 
 O padrão **status + saída** é muito comum em C, onde não há exceções: o valor de retorno diz **se deu certo** e o ponteiro recebe o resultado. Teste real de `dividir`:
 

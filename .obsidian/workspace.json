@@ -8,7 +8,7 @@
         "type": "tabs",
         "children": [
           {
-            "id": "955126dbecef9e79",
+            "id": "d9f5604b5aecb929",
             "type": "leaf",
             "state": {
               "type": "markdown",
@@ -22,17 +22,17 @@
             }
           },
           {
-            "id": "d9f5604b5aecb929",
+            "id": "955126dbecef9e79",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Nginx/Fundamentos/Socket.md",
+                "file": "C/07 - Biblioteca Padrão e IO/Arquivos em C.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Socket"
+              "title": "Arquivos em C"
             }
           }
         ]
@@ -209,18 +209,26 @@
       "obsidian-excalidraw-plugin:New drawing": false
     }
   },
-  "active": "955126dbecef9e79",
+  "active": "0c2a6c5b00f1da18",
   "lastOpenFiles": [
-    "C/07 - Biblioteca Padrão e IO/Tratamento de Erros em C.md",
-    "Nginx/Fundamentos/Socket.md",
-    "GO/06 - Tratamento de Erros/O Padrão error em Go.md",
+    "C/05 - Tipos Compostos/Campos de Bits e Máscaras em C.md",
     "C/MOC - C.md",
-    "C/07 - Biblioteca Padrão e IO/stdlib e Utilitários em C.md",
-    "C/07 - Biblioteca Padrão e IO/Arquivos em C.md",
     "C/07 - Biblioteca Padrão e IO/Entrada e Saída (stdio) em C.md",
+    "C/04 - Ponteiros e Memória/Funções e Ponteiros em C.md",
+    "Sistemas Operacionais/MOC - Sistemas Operacionais.md",
+    "Nginx/Fundamentos/Socket.md",
+    "C/07 - Biblioteca Padrão e IO/Arquivos em C.md",
+    "C/03 - Arrays, Strings e Funções/Strings em C.md",
+    "C/05 - Tipos Compostos/Enums e typedef em C.md",
+    "file:/home/brugge-matheus/erp-services/services/nf-service/docs/CONTRATO_COBRANCA_PAGAMENTOS_NFE.md",
+    "C/03 - Arrays, Strings e Funções/Matrizes em C.md",
+    "C/05 - Tipos Compostos/Unions em C.md",
+    "C/03 - Arrays, Strings e Funções/Recursão em C.md",
+    "C/07 - Biblioteca Padrão e IO/Tratamento de Erros em C.md",
+    "GO/06 - Tratamento de Erros/O Padrão error em Go.md",
+    "C/07 - Biblioteca Padrão e IO/stdlib e Utilitários em C.md",
     "Sistemas Operacionais/Hardware/Dispositivos de IO.md",
     "Sistemas Operacionais/Conceitos Fundamentais/Arquivos.md",
-    "Sistemas Operacionais/MOC - Sistemas Operacionais.md",
     "C/06 - Pré-processador e Modularização/Make e Build em C.md",
     "C/06 - Pré-processador e Modularização/Arquivos de Cabeçalho em C.md",
     "C/06 - Pré-processador e Modularização/Bibliotecas Estáticas e Dinâmicas em C.md",
@@ -229,14 +237,6 @@
     "C/02 - Fundamentos/Operadores em C.md",
     "Nginx/MOC - Nginx.md",
     "C/04 - Ponteiros e Memória/Arrays e Ponteiros em C.md",
-    "C/05 - Tipos Compostos/Campos de Bits e Máscaras em C.md",
-    "C/05 - Tipos Compostos/Enums e typedef em C.md",
-    "C/05 - Tipos Compostos/Unions em C.md",
-    "C/05 - Tipos Compostos/Alinhamento e Padding em C.md",
-    "C/05 - Tipos Compostos/Structs em C.md",
-    "C/03 - Arrays, Strings e Funções/Strings em C.md",
-    "C/04 - Ponteiros e Memória/Erros Clássicos de Memória em C.md",
-    "C/03 - Arrays, Strings e Funções/Funções Variádicas em C.md",
     "C/05 - Tipos Compostos",
     "C/04 - Ponteiros e Memória",
     "C/03 - Arrays, Strings e Funções",
