@@ -297,12 +297,12 @@ São as operações que você mais usa. Seja `reg` uma variável sem sinal e `n`
 
 Medido, com `reg` de 8 bits começando em `0000_0000`:
 
-| Operação | Código | Máscara usada | `reg` depois |
-|---|---|---|---|
-| **Ligar** (*set*) o bit 3 e o bit 0 | `reg \|= (1u << 3); reg \|= (1u << 0);` | `0000_1000`, `0000_0001` | `0000_1001` = `0x09` |
-| **Desligar** (*clear*) o bit 3 | `reg &= ~(1u << 3);` | `~(0000_1000)` = `1111_0111` | `0000_0001` = `0x01` |
-| **Inverter** (*toggle*) o bit 5 | `reg ^= (1u << 5);` | `0010_0000` | `0010_0001` = `0x21` |
-| **Testar** o bit `n` | `(reg >> n) & 1u` | (desloca e isola) | `1` ou `0` |
+| Operação                            | Código                                  | Máscara usada                | `reg` depois         |
+| ----------------------------------- | --------------------------------------- | ---------------------------- | -------------------- |
+| **Ligar** (*set*) o bit 3 e o bit 0 | `reg \|= (1u << 3); reg \|= (1u << 0);` | `0000_1000`, `0000_0001`     | `0000_1001` = `0x09` |
+| **Desligar** (*clear*) o bit 3      | `reg &= ~(1u << 3);`                    | `~(0000_1000)` = `1111_0111` | `0000_0001` = `0x01` |
+| **Inverter** (*toggle*) o bit 5     | `reg ^= (1u << 5);`                     | `0010_0000`                  | `0010_0001` = `0x21` |
+| **Testar** o bit `n`                | `(reg >> n) & 1u`                       | (desloca e isola)            | `1` ou `0`           |
 
 Entenda **por que cada um funciona**, usando as tabelas da seção 2:
 
@@ -336,113 +336,6 @@ reg >> 3      =  0000_0001
 > 💡 **Variante comum:** `reg & (1u << n)` testa sem deslocar, mas devolve **a máscara** (por exemplo, `8`), e não `1`. Serve em `if`, onde "diferente de zero" já é verdadeiro.
 
 Essas quatro operações são a base da programação de **registradores** e de **flags** (por exemplo, `permissoes |= PODE_ESCREVER;`, com as constantes de [[Enums e typedef em C]]). O passo seguinte, **vários bits de uma vez** (campos de largura `w`), está em [[Campos de Bits e Máscaras em C]].
-
----
-
-# 🧪 8. Receitas prontas (todas testadas)
-
-## 8.1 Par ou ímpar: `n & 1`
-
-O bit 0 diz se o número é ímpar (peso 1) ou par. `(n & 1) == 0` é par. Medido para `n = 0..8`: pares em 0, 2, 4, 6, 8.
-
-## 8.2 É potência de 2? `n != 0 && (n & (n - 1)) == 0`
-
-Uma potência de 2 tem **um único bit ligado** (`8 = 1000`). Subtrair 1 inverte esse bit e liga todos os de baixo (`7 = 0111`), então o `&` dá **zero**. Medido: `1, 2, 4, 8` → verdadeiro; `0, 3, 5, 6, 7` → falso.
-
-## 8.3 Apagar o bit ligado mais baixo: `v & (v - 1)`
-
-```
-v         =  0010_1100  (44)
-v - 1     =  0010_1011  (43)       ← o bit mais baixo ligado (bit 2) virou 0 e os de baixo viraram 1
-v&(v-1)   =  0010_1000  (40)       ← o bit 2 foi apagado
-```
-
-## 8.4 Isolar o bit ligado mais baixo: `v & -v`
-
-```
-v         =  0010_1100  (44)
--v        =  1101_0100             (complemento de dois: seção 5)
-v & -v    =  0000_0100  (4)        ← só o bit mais baixo que estava ligado
-```
-
-## 8.5 Contar bits ligados (*popcount*)
-
-Repetir "apagar o bit mais baixo" até zerar; cada volta elimina **um** bit, então o número de voltas é a contagem:
-
-```c
-int contar(unsigned v) {
-    int n = 0;
-    for (; v; v &= v - 1) n++;      // v & (v-1) tira um bit por volta
-    return n;
-}
-// contar(0xB5) → 5     (0xB5 = 1011_0101 tem 5 bits ligados)
-```
-
-O `gcc` oferece `__builtin_popcount(v)`, que deu o mesmo `5` (extensão do `gcc`, compila para uma instrução do processador quando existe).
-
-## 8.6 Extrair bytes e *nibbles* (meios bytes)
-
-Com `>>` (traz o campo até a posição 0) e `&` (corta o resto):
-
-```c
-uint32_t w = 0x12345678u;
-(w >> 24) & 0xFF      // 0x12   byte mais alto
-(w >> 16) & 0xFF      // 0x34
-(w >>  8) & 0xFF      // 0x56
- w        & 0xFF      // 0x78   byte mais baixo
-
-uint8_t b = 0xA7;
-b >> 4                // 0xA    nibble alto
-b & 0xF               // 0x7    nibble baixo
-```
-
-Isso independe da ordem de bytes da máquina (*endianness*), porque usa **valores** e não endereços ([[Unions em C]], [[Bits e Bytes]]).
-
-## 8.7 Empacotar e desempacotar uma cor `0xRRGGBB`
-
-```c
-uint32_t cor = 0x3A7BD5u;
-unsigned r = (cor >> 16) & 0xFF;    // 58
-unsigned g = (cor >>  8) & 0xFF;    // 123
-unsigned b =  cor        & 0xFF;    // 213
-
-uint32_t de_novo = ((uint32_t)r << 16) | ((uint32_t)g << 8) | b;   // 0x3A7BD5
-```
-
-Para **empacotar**, desloca-se cada componente para a sua posição e junta-se com `|`. O `cast` para `uint32_t` antes do `<<` garante que o deslocamento ocorra em 32 bits.
-
-## 8.8 Girar (*rotate*) bits
-
-Diferente do `<<`, a rotação **não perde** os bits: os que saem de um lado entram do outro.
-
-```c
-uint32_t rotl1(uint32_t x) { return (x << 1) | (x >> 31); }
-// rotl1(0x80000001) → 0x00000003    (o bit mais alto "deu a volta" e virou o bit 0)
-```
-
-## 8.9 Trocar duas variáveis com XOR (curiosidade)
-
-```c
-p ^= q;  q ^= p;  p ^= q;      // p = 7, q = 9 → p = 9, q = 7
-```
-
-Funciona por causa de `(x ^ k) ^ k = x`. **Na prática, evite:** é menos legível que usar uma variável auxiliar e **zera** os valores se `p` e `q` forem **a mesma variável** (`x ^ x = 0`: medido, `6 ^ 6 = 0`).
-
-## 8.10 Cifra XOR (só para entender, **não é segura**)
-
-Aplicar o XOR com uma chave **embaralha**; aplicar de novo **desembaralha**:
-
-```c
-unsigned char msg[] = "Oi", chave = 0x5A;
-// cifrado: 'O' ^ 0x5A = 0x15 ; 'i' ^ 0x5A = 0x33     →  15 33
-// aplicar a chave de novo →  "Oi"
-```
-
-Medido: `15 33` e, de volta, `Oi`. É a ideia base de várias cifras reais, mas **uma chave fixa de 1 byte é trivial de quebrar**.
-
-## 8.11 Multiplicar e dividir por potência de 2
-
-`x << n` = `x × 2ⁿ` e `x >> n` = `x ÷ 2ⁿ` (sem sinal). Medido: `7 << 3 = 56 = 7 × 8` e `100 >> 2 = 25 = 100 / 4`. Os compiladores modernos já fazem essa troca sozinhos quando você escreve `* 8` ou `/ 4`, então escreva o que é **mais legível** para a intenção (conta ou manipulação de bits).
 
 ---
 

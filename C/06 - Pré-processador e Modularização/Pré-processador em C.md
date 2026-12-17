@@ -49,10 +49,10 @@ Use `-E` sempre que uma macro produzir um erro estranho: o que o compilador recl
 
 `#include` **cola o conteúdo inteiro** do arquivo naquele ponto: `#include <stdio.h>` faz o seu programa de 13 linhas virar centenas (a nota [[Fases da Compilação]] mediu 826 linhas). Com `gcc -H` dá para ver a cadeia: `stdio.h` inclui `features.h`, que inclui outros, e assim por diante, cada nível com um ponto a mais.
 
-| Forma | Quando usar |
-|---|---|
+| Forma         | Quando usar                                               |
+| ------------- | --------------------------------------------------------- |
 | `<arquivo.h>` | cabeçalhos do **sistema** e de **bibliotecas** instaladas |
-| `"arquivo.h"` | cabeçalhos do **seu projeto** |
+| `"arquivo.h"` | cabeçalhos do **seu projeto**                             |
 
 Para dizer ao compilador **onde mais procurar** `"..."` e `<...>`, use `-I diretório` (`gcc -I include main.c`). O que vai **dentro** dos `.h`, como evitar a inclusão dupla e a diferença entre declarar e definir é assunto de [[Arquivos de Cabeçalho em C]].
 
@@ -151,10 +151,10 @@ O `do ... while (0)` forma **um único comando** (executa uma vez) que aceita o 
 
 Dentro do corpo de uma macro com parâmetros existem dois operadores:
 
-| Operador | O que faz | Exemplo |
-|---|---|---|
-| **`#x`** (*stringify*) | transforma o argumento em **string literal** | `STR(ola mundo)` → `"ola mundo"` |
-| **`a##b`** (*token paste*) | **cola** dois pedaços em um só nome | `COLA(x, y)` → `xy` |
+| Operador                   | O que faz                                    | Exemplo                          |
+| -------------------------- | -------------------------------------------- | -------------------------------- |
+| **`#x`** (*stringify*)     | transforma o argumento em **string literal** | `STR(ola mundo)` → `"ola mundo"` |
+| **`a##b`** (*token paste*) | **cola** dois pedaços em um só nome          | `COLA(x, y)` → `xy`              |
 
 ```c
 #define STR(x)  #x

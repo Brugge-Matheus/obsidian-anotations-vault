@@ -57,14 +57,14 @@ tags:
 
 ## 05 · Tipos Compostos
 
-| #   | Nota                               | Em uma linha                                                              | Status |
-| --- | ---------------------------------- | ------------------------------------------------------------------------- | ------ |
-| 25  | [[Structs em C]]                   | Campos, inicialização, cópia, valor × ponteiro, `->`, listas              | ✅      |
-| 26  | [[Alinhamento e Padding em C]]     | Por que `sizeof(struct)` > soma dos campos; `offsetof`, `packed`          | ✅      |
-| 27  | [[Unions em C]]                    | Mesma memória, vários tipos; *tagged union*, *type punning*, *endianness* | ✅      |
-| 28  | [[Enums e typedef em C]]           | Constantes nomeadas, flags, apelidos de tipos, tipo opaco                 | ✅      |
+| #   | Nota                               | Em uma linha                                                                                         | Status |
+| --- | ---------------------------------- | ---------------------------------------------------------------------------------------------------- | ------ |
+| 25  | [[Structs em C]]                   | Campos, inicialização, cópia, valor × ponteiro, `->`, listas                                         | ✅      |
+| 26  | [[Alinhamento e Padding em C]]     | Por que `sizeof(struct)` > soma dos campos; `offsetof`, `packed`                                     | ✅      |
+| 27  | [[Unions em C]]                    | Mesma memória, vários tipos; *tagged union*, *type punning*, *endianness*                            | ✅      |
+| 28  | [[Enums e typedef em C]]           | Constantes nomeadas, flags, apelidos de tipos, tipo opaco                                            | ✅      |
 | 29  | [[Operações com Bits em C]]        | `&` `\|` `^` `~` `<<` `>>`, complemento de dois, promoção inteira, *set/clear/toggle/test*, receitas | ✅      |
-| 30  | [[Campos de Bits e Máscaras em C]] | *Bit-fields*, máscaras e *shifts*, protocolos, `volatile` e registradores | ✅      |
+| 30  | [[Campos de Bits e Máscaras em C]] | *Bit-fields*, máscaras e *shifts*, protocolos, `volatile` e registradores                            | ✅      |
 
 ## 06 · Pré-processador e Modularização
 

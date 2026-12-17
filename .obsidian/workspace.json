@@ -13,12 +13,12 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "C/MOC - C.md",
+                "file": "C/06 - Pré-processador e Modularização/Pré-processador em C.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "MOC - C"
+              "title": "Pré-processador em C"
             }
           },
           {
@@ -209,10 +209,12 @@
       "obsidian-excalidraw-plugin:New drawing": false
     }
   },
-  "active": "0c2a6c5b00f1da18",
+  "active": "d9f5604b5aecb929",
   "lastOpenFiles": [
-    "C/05 - Tipos Compostos/Campos de Bits e Máscaras em C.md",
     "C/MOC - C.md",
+    "C/06 - Pré-processador e Modularização/Pré-processador em C.md",
+    "C/05 - Tipos Compostos/Operações com Bits em C.md",
+    "C/05 - Tipos Compostos/Campos de Bits e Máscaras em C.md",
     "C/07 - Biblioteca Padrão e IO/Entrada e Saída (stdio) em C.md",
     "C/04 - Ponteiros e Memória/Funções e Ponteiros em C.md",
     "Sistemas Operacionais/MOC - Sistemas Operacionais.md",
@@ -233,10 +235,8 @@
     "C/06 - Pré-processador e Modularização/Arquivos de Cabeçalho em C.md",
     "C/06 - Pré-processador e Modularização/Bibliotecas Estáticas e Dinâmicas em C.md",
     "C/06 - Pré-processador e Modularização/static, extern e Linkagem em C.md",
-    "C/06 - Pré-processador e Modularização/Pré-processador em C.md",
     "C/02 - Fundamentos/Operadores em C.md",
     "Nginx/MOC - Nginx.md",
-    "C/04 - Ponteiros e Memória/Arrays e Ponteiros em C.md",
     "C/05 - Tipos Compostos",
     "C/04 - Ponteiros e Memória",
     "C/03 - Arrays, Strings e Funções",
