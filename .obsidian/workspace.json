@@ -193,8 +193,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 200,
-    "collapsed": true
+    "width": 200
   },
   "left-ribbon": {
     "hiddenItems": {
@@ -209,7 +208,7 @@
       "obsidian-excalidraw-plugin:New drawing": false
     }
   },
-  "active": "474885012ed3a0b4",
+  "active": "0c2a6c5b00f1da18",
   "lastOpenFiles": [
     "Docker/MOC - Docker.md",
     "C/MOC - C.md",
