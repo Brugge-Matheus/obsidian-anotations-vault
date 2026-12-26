@@ -8,31 +8,31 @@
         "type": "tabs",
         "children": [
           {
-            "id": "d9f5604b5aecb929",
+            "id": "474885012ed3a0b4",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "C/06 - Pré-processador e Modularização/Pré-processador em C.md",
+                "file": "C/MOC - C.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Pré-processador em C"
+              "title": "MOC - C"
             }
           },
           {
-            "id": "955126dbecef9e79",
+            "id": "ef4933e162a7baee",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "C/07 - Biblioteca Padrão e IO/Arquivos em C.md",
+                "file": "Docker/MOC - Docker.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "Arquivos em C"
+              "title": "MOC - Docker"
             }
           }
         ]
@@ -94,8 +94,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300,
-    "collapsed": true
+    "width": 300
   },
   "right": {
     "id": "369de5b4728c2e4c",
@@ -194,7 +193,8 @@
       }
     ],
     "direction": "horizontal",
-    "width": 200
+    "width": 200,
+    "collapsed": true
   },
   "left-ribbon": {
     "hiddenItems": {
@@ -209,9 +209,16 @@
       "obsidian-excalidraw-plugin:New drawing": false
     }
   },
-  "active": "d9f5604b5aecb929",
+  "active": "474885012ed3a0b4",
   "lastOpenFiles": [
+    "Docker/MOC - Docker.md",
     "C/MOC - C.md",
+    "Sistemas Operacionais/Gerenciamento de Memória/Bibliotecas Compartilhadas.md",
+    "GO/MOC - GO.md",
+    "Sistemas Operacionais/Gerenciamento de Memória/Páginas Compartilhadas.md",
+    "C/06 - Pré-processador e Modularização/Bibliotecas Estáticas e Dinâmicas em C.md",
+    "Algoritmos e Estruturas de Dados/Estruturas Lineares/Pilha (Stack).md",
+    "Algoritmos e Estruturas de Dados/Estruturas Lineares/Linked Lists.md",
     "C/06 - Pré-processador e Modularização/Pré-processador em C.md",
     "C/05 - Tipos Compostos/Operações com Bits em C.md",
     "C/05 - Tipos Compostos/Campos de Bits e Máscaras em C.md",
@@ -230,13 +237,6 @@
     "GO/06 - Tratamento de Erros/O Padrão error em Go.md",
     "C/07 - Biblioteca Padrão e IO/stdlib e Utilitários em C.md",
     "Sistemas Operacionais/Hardware/Dispositivos de IO.md",
-    "Sistemas Operacionais/Conceitos Fundamentais/Arquivos.md",
-    "C/06 - Pré-processador e Modularização/Make e Build em C.md",
-    "C/06 - Pré-processador e Modularização/Arquivos de Cabeçalho em C.md",
-    "C/06 - Pré-processador e Modularização/Bibliotecas Estáticas e Dinâmicas em C.md",
-    "C/06 - Pré-processador e Modularização/static, extern e Linkagem em C.md",
-    "C/02 - Fundamentos/Operadores em C.md",
-    "Nginx/MOC - Nginx.md",
     "C/05 - Tipos Compostos",
     "C/04 - Ponteiros e Memória",
     "C/03 - Arrays, Strings e Funções",

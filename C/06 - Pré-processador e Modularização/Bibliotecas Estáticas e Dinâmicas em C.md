@@ -43,11 +43,21 @@ double maximo(const double *v, int n);
 
 /* media.c */
 #include "vetor.h"
-double media(const double *v, int n) { double s = 0; for (int i = 0; i < n; i++) s += v[i]; return n ? s / n : 0; }
+double media(const double *v, int n) { 
+	double s = 0; 
+	for (int i = 0; i < n; i++) 
+	s += v[i]; 
+	return n ? s / n : 0; 
+}
 
 /* maximo.c */
 #include "vetor.h"
-double maximo(const double *v, int n) { double m = v[0]; for (int i = 1; i < n; i++) if (v[i] > m) m = v[i]; return m; }
+double maximo(const double *v, int n) { 
+	double m = v[0];
+	for (int i = 1; i < n; i++) 
+	if (v[i] > m) m = v[i]; 
+	return m; 
+}
 
 /* main.c : o PROGRAMA que usa a biblioteca */
 #include <stdio.h>
@@ -156,11 +166,11 @@ $ ldd app_din | grep vetor
 
 ## Como dizer onde está a biblioteca (3 formas)
 
-| Forma | Como | Quando usar |
-|---|---|---|
-| **`LD_LIBRARY_PATH`** | `LD_LIBRARY_PATH=dyn ./app_din` → `media=3.00` | **testes** e desenvolvimento (variável de ambiente, vale só para esse comando) |
-| **`-rpath`** (embutido no executável) | `gcc ... -Wl,-rpath,'$ORIGIN/dyn'` | programas que carregam suas próprias bibliotecas (`$ORIGIN` = a pasta do executável) |
-| **Pasta do sistema** + `ldconfig` | copiar para `/usr/local/lib` e rodar `sudo ldconfig` | bibliotecas **instaladas** para todo o sistema |
+| Forma                                 | Como                                                 | Quando usar                                                                          |
+| ------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| **`LD_LIBRARY_PATH`**                 | `LD_LIBRARY_PATH=dyn ./app_din` → `media=3.00`       | **testes** e desenvolvimento (variável de ambiente, vale só para esse comando)       |
+| **`-rpath`** (embutido no executável) | `gcc ... -Wl,-rpath,'$ORIGIN/dyn'`                   | programas que carregam suas próprias bibliotecas (`$ORIGIN` = a pasta do executável) |
+| **Pasta do sistema** + `ldconfig`     | copiar para `/usr/local/lib` e rodar `sudo ldconfig` | bibliotecas **instaladas** para todo o sistema                                       |
 
 Com o `-rpath`, o executável passou a funcionar sem variável: `readelf -d app_rpath` mostra `NEEDED libvetor.so` (a dependência) e `RUNPATH $ORIGIN/dyn` (onde procurar). O `ldd` e o `LD_DEBUG=libs` ajudam a investigar o que o carregador está fazendo.
 
