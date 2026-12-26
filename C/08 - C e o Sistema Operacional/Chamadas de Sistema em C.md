@@ -104,7 +104,7 @@ Medido num arquivo de 10 bytes (`"0123456789"`):
 
 Cada `read` e `write` **avança a posição** pelo número de bytes transferidos, e é por isso que ler "de 4 em 4" num laço percorre o arquivo inteiro sem você informar onde está. A única chamada que **muda a posição por conta própria**, sem ler nem escrever nada, é o **`lseek`**.
 
-## 3.2 O que cada chamada é e faz (uma ficha por chamada)
+## 3.2 O que cada chamada é e faz
 
 ### `open`: abrir um arquivo
 
@@ -151,7 +151,7 @@ Cada `read` e `write` **avança a posição** pelo número de bytes transferidos
 As assinaturas, juntas:
 
 ```c
-int     open (const char *caminho, int flags, mode_t permissoes);   // devolve um fd, ou -1
+int     open (const char /facaminho, int flags, mode_t permissoes);   // devolve um fd, ou -1
 ssize_t read (int fd, void *buf, size_t n);                         // bytes lidos, 0 = fim, -1 = erro
 ssize_t write(int fd, const void *buf, size_t n);                   // bytes escritos, ou -1
 int     close(int fd);                                              // 0, ou -1
@@ -382,15 +382,15 @@ Esse mecanismo (`fork` + `dup2` + `exec`) é como o shell monta `ls | sort > sai
 
 # 🗺️ 6. Mapa: da função da `libc` à syscall
 
-| Você usa (`stdio`) | Acaba chamando | Nota |
-|---|---|---|
-| `fopen` / `fclose` | `open` / `close` | [[Arquivos em C]] |
-| `fread` / `fgets` / `scanf` | `read` | [[Entrada e Saída (stdio) em C]] |
-| `fwrite` / `printf` / `puts` | `write` | seção 4 |
-| `fseek` / `ftell` | `lseek` | |
-| `malloc` (blocos grandes) | `mmap` / `brk` | [[Alocação Dinâmica em C]] |
-| `exit` | `exit_group` | [[stdlib e Utilitários em C]] |
-| `system` | `fork` + `exec` + `wait` | [[Processos em C]] |
+| Você usa (`stdio`)           | Acaba chamando           | Nota                             |
+| ---------------------------- | ------------------------ | -------------------------------- |
+| `fopen` / `fclose`           | `open` / `close`         | [[Arquivos em C]]                |
+| `fread` / `fgets` / `scanf`  | `read`                   | [[Entrada e Saída (stdio) em C]] |
+| `fwrite` / `printf` / `puts` | `write`                  | seção 4                          |
+| `fseek` / `ftell`            | `lseek`                  |                                  |
+| `malloc` (blocos grandes)    | `mmap` / `brk`           | [[Alocação Dinâmica em C]]       |
+| `exit`                       | `exit_group`             | [[stdlib e Utilitários em C]]    |
+| `system`                     | `fork` + `exec` + `wait` | [[Processos em C]]               |
 
 ---
 
