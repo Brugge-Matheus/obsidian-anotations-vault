@@ -30,7 +30,7 @@ source: "Padrão ISO C (C17 §7.22: <stdlib.h>; §7.12 <math.h>; §7.27 <time.h>
 | `<errno.h>`                               | variável `errno` e códigos de erro                    | [[Tratamento de Erros em C]]                        |
 | `<assert.h>`                              | `assert`                                              | [[Pré-processador em C]]                            |
 | `<stdarg.h>`                              | funções variádicas                                    | [[Funções Variádicas em C]]                         |
-| `<signal.h>`, `<setjmp.h>`                | sinais, saltos não locais                             | módulo *C e o Sistema Operacional*                  |
+| `<signal.h>`, `<setjmp.h>`                | sinais, saltos não locais                             | [[Sinais em C]]                                     |
 
 ---
 
@@ -314,7 +314,7 @@ int rc = system("echo ola do shell");    // executa um comando no shell; devolve
 | Função | Cuidados |
 |---|---|
 | **`getenv`** | devolve `NULL` se não existe; o texto devolvido **não deve ser alterado** (`const`) |
-| **`system`** | roda por um **shell**: lento e **perigoso** com texto do usuário (*command injection*: `system("ls " + entrada)` com `entrada = "; rm -rf ~"`). Prefira `fork`+`exec` (módulo *C e o Sistema Operacional*) e **nunca** monte o comando com entrada não validada |
+| **`system`** | roda por um **shell**: lento e **perigoso** com texto do usuário (*command injection*: `system("ls " + entrada)` com `entrada = "; rm -rf ~"`). Prefira `fork`+`exec` ([[Processos em C]]) e **nunca** monte o comando com entrada não validada |
 
 (Atenção à ordem: a saída de `echo` do `system` apareceu **antes** das linhas anteriores do `printf`, porque o `stdout` do programa estava **bufferizado** e o `echo` escreve direto. É o fenômeno da seção 3 de [[Entrada e Saída (stdio) em C]]; use `fflush(stdout)` antes de `system`.)
 

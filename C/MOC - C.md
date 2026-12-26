@@ -7,7 +7,7 @@ tags:
 # C — Mapa de Conteúdo
 
 > **Versão de referência:** C23 (ISO/IEC 9899:2024). Diferenças para C99/C11 serão destacadas quando importarem.
-> **Status:** em andamento 🔄 — módulos 01 (Introdução) e 02 (Fundamentos) completos ✅ · módulo 03 (Arrays, Strings e Funções) completo ✅ · módulo 04 (Ponteiros e Memória) completo ✅ · módulo 05 (Tipos Compostos) completo ✅ · módulo 06 (Pré-processador e Modularização) completo ✅ · módulo 07 (Biblioteca Padrão e IO) completo ✅
+> **Status:** em andamento 🔄 — módulos 01 (Introdução) e 02 (Fundamentos) completos ✅ · módulo 03 (Arrays, Strings e Funções) completo ✅ · módulo 04 (Ponteiros e Memória) completo ✅ · módulo 05 (Tipos Compostos) completo ✅ · módulo 06 (Pré-processador e Modularização) completo ✅ · módulo 07 (Biblioteca Padrão e IO) completo ✅ · módulo 08 (C e o Sistema Operacional) completo ✅
 
 ---
 
@@ -89,11 +89,11 @@ tags:
 
 | # | Nota | Em uma linha | Status |
 | --- | --- | --- | --- |
-| 40 | Chamadas de Sistema em C | `open`, `read`, `write`, a ponte entre `libc` e kernel | ⏳ |
-| 41 | Processos | `fork`, `exec`, `wait` | ⏳ |
-| 42 | Threads (pthreads) | `pthread_create`, mutexes, variáveis de condição | ⏳ |
-| 43 | Sinais | `signal`, `sigaction`, tratadores | ⏳ |
-| 44 | Pipes e Sockets | Comunicação entre processos e pela rede | ⏳ |
+| 40 | [[Chamadas de Sistema em C]] | `open`, `read`, `write`, `dup2`, descritores, `strace`, a ponte entre `libc` e kernel | ✅ |
+| 41 | [[Processos em C]] | `fork`, `exec`, `wait`, zumbis e órfãos, o padrão do shell | ✅ |
+| 42 | [[Threads em C (pthreads)]] | `pthread_create`/`join`, condição de corrida, mutexes, variáveis de condição, TSan | ✅ |
+| 43 | [[Sinais em C]] | `sigaction`, tratadores, `sig_atomic_t`, encerramento limpo, `SIGPIPE` | ✅ |
+| 44 | [[Pipes e Sockets em C]] | `pipe`, `dup2`, `popen`, FIFO, servidor e cliente TCP | ✅ |
 
 ## 09 · C por Dentro
 

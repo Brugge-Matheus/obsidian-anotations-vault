@@ -7,7 +7,7 @@ source: "Padrão ISO C (C17 §7.5: <errno.h>; §7.21.10.4: perror; §7.24.6.2: s
 ---
 # Tratamento de Erros em C
 
-📚 **Referência:** Padrão ISO C (C17, `<errno.h>`, `perror`, `strerror`); todos os resultados abaixo foram **medidos** com `gcc` 13.3 e glibc em Linux x86-64 | Anterior: [[stdlib e Utilitários em C]] | Próxima: *C e o Sistema Operacional* (módulo 08) | Compare com [[O Padrão error em Go]] e [[Múltiplos Retornos e Erros]]
+📚 **Referência:** Padrão ISO C (C17, `<errno.h>`, `perror`, `strerror`); todos os resultados abaixo foram **medidos** com `gcc` 13.3 e glibc em Linux x86-64 | Anterior: [[stdlib e Utilitários em C]] | Próxima: [[Chamadas de Sistema em C]] (módulo 08) | Compare com [[O Padrão error em Go]] e [[Múltiplos Retornos e Erros]]
 
 > 🧭 **Como ler esta nota:** em C **não há exceções**: um erro é só **um valor** que a função devolve, e **ignorá-lo** é permitido (e é a maior fonte de bugs). A nota mostra **como cada função sinaliza falha** (a tabela de convenções), **`errno`** (o "motivo" do erro) com `perror` e `strerror` e as suas **regras de uso**, depois os **padrões de código** para tratar erros sem repetição (status + parâmetros de saída, enum de erros, `goto limpeza`) e como o programa **informa o resultado** (`stderr` e código de saída).
 
