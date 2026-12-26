@@ -87,13 +87,13 @@ tags:
 
 ## 08 · C e o Sistema Operacional
 
-| # | Nota | Em uma linha | Status |
-| --- | --- | --- | --- |
-| 40 | [[Chamadas de Sistema em C]] | `open`, `read`, `write`, `dup2`, descritores, `strace`, a ponte entre `libc` e kernel | ✅ |
-| 41 | [[Processos em C]] | `fork`, `exec`, `wait`, zumbis e órfãos, o padrão do shell | ✅ |
-| 42 | [[Threads em C (pthreads)]] | `pthread_create`/`join`, condição de corrida, mutexes, variáveis de condição, TSan | ✅ |
-| 43 | [[Sinais em C]] | `sigaction`, tratadores, `sig_atomic_t`, encerramento limpo, `SIGPIPE` | ✅ |
-| 44 | [[Pipes e Sockets em C]] | `pipe`, `dup2`, `popen`, FIFO, servidor e cliente TCP | ✅ |
+| #   | Nota                         | Em uma linha                                                                          | Status |
+| --- | ---------------------------- | ------------------------------------------------------------------------------------- | ------ |
+| 40  | [[Chamadas de Sistema em C]] | `open`, `read`, `write`, `dup2`, descritores, `strace`, a ponte entre `libc` e kernel | ✅      |
+| 41  | [[Processos em C]]           | `fork`, `exec`, `wait`, zumbis e órfãos, o padrão do shell                            | ✅      |
+| 42  | [[Threads em C (pthreads)]]  | `pthread_create`/`join`, condição de corrida, mutexes, variáveis de condição, TSan    | ✅      |
+| 43  | [[Sinais em C]]              | `sigaction`, tratadores, `sig_atomic_t`, encerramento limpo, `SIGPIPE`                | ✅      |
+| 44  | [[Pipes e Sockets em C]]     | `pipe`, `dup2`, `popen`, FIFO, servidor e cliente TCP                                 | ✅      |
 
 ## 09 · C por Dentro
 

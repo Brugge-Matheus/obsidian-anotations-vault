@@ -93,13 +93,13 @@ off_t   lseek(int fd, off_t deslocamento, int origem);              // nova posi
 
 Escolhem o **modo**; combinam-se com `|` ([[Operações com Bits em C]], cada flag é um bit):
 
-| Flag | Significado |
-|---|---|
-| `O_RDONLY` / `O_WRONLY` / `O_RDWR` | só ler / só escrever / ambos (**escolha uma**) |
-| `O_CREAT` | **cria** o arquivo se não existir (exige o 3º argumento, as permissões) |
-| `O_TRUNC` | **zera** o arquivo se já existir |
-| `O_APPEND` | cada escrita vai para o **fim** |
-| `O_EXCL` | com `O_CREAT`: **falha** se já existir (evita sobrescrever) |
+| Flag                               | Significado                                                             |
+| ---------------------------------- | ----------------------------------------------------------------------- |
+| `O_RDONLY` / `O_WRONLY` / `O_RDWR` | só ler / só escrever / ambos (**escolha uma**)                          |
+| `O_CREAT`                          | **cria** o arquivo se não existir (exige o 3º argumento, as permissões) |
+| `O_TRUNC`                          | **zera** o arquivo se já existir                                        |
+| `O_APPEND`                         | cada escrita vai para o **fim**                                         |
+| `O_EXCL`                           | com `O_CREAT`: **falha** se já existir (evita sobrescrever)             |
 
 As **permissões** (`0644`) são em octal: dono lê e escreve (`6`), grupo lê (`4`), outros leem (`4`). O valor é ajustado pela *umask* do processo.
 

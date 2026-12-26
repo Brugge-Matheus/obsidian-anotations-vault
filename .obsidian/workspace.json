@@ -13,26 +13,26 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "C/MOC - C.md",
+                "file": "C/08 - C e o Sistema Operacional/Chamadas de Sistema em C.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "MOC - C"
+              "title": "Chamadas de Sistema em C"
             }
           },
           {
-            "id": "ef4933e162a7baee",
+            "id": "b456038ee65dd8af",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "Docker/MOC - Docker.md",
+                "file": "C/07 - Biblioteca Padrão e IO/Entrada e Saída (stdio) em C.md",
                 "mode": "source",
                 "source": false
               },
               "icon": "lucide-file",
-              "title": "MOC - Docker"
+              "title": "Entrada e Saída (stdio) em C"
             }
           }
         ]
@@ -193,7 +193,8 @@
       }
     ],
     "direction": "horizontal",
-    "width": 200
+    "width": 200,
+    "collapsed": true
   },
   "left-ribbon": {
     "hiddenItems": {
@@ -208,10 +209,16 @@
       "obsidian-excalidraw-plugin:New drawing": false
     }
   },
-  "active": "0c2a6c5b00f1da18",
+  "active": "474885012ed3a0b4",
   "lastOpenFiles": [
-    "Docker/MOC - Docker.md",
     "C/MOC - C.md",
+    "C/08 - C e o Sistema Operacional/Chamadas de Sistema em C.md",
+    "C/07 - Biblioteca Padrão e IO/Entrada e Saída (stdio) em C.md",
+    "C/08 - C e o Sistema Operacional/Threads em C (pthreads).md",
+    "C/08 - C e o Sistema Operacional/Sinais em C.md",
+    "C/08 - C e o Sistema Operacional/Processos em C.md",
+    "C/08 - C e o Sistema Operacional/Pipes e Sockets em C.md",
+    "Docker/MOC - Docker.md",
     "Sistemas Operacionais/Gerenciamento de Memória/Bibliotecas Compartilhadas.md",
     "GO/MOC - GO.md",
     "Sistemas Operacionais/Gerenciamento de Memória/Páginas Compartilhadas.md",
@@ -221,7 +228,6 @@
     "C/06 - Pré-processador e Modularização/Pré-processador em C.md",
     "C/05 - Tipos Compostos/Operações com Bits em C.md",
     "C/05 - Tipos Compostos/Campos de Bits e Máscaras em C.md",
-    "C/07 - Biblioteca Padrão e IO/Entrada e Saída (stdio) em C.md",
     "C/04 - Ponteiros e Memória/Funções e Ponteiros em C.md",
     "Sistemas Operacionais/MOC - Sistemas Operacionais.md",
     "Nginx/Fundamentos/Socket.md",
@@ -231,11 +237,6 @@
     "file:/home/brugge-matheus/erp-services/services/nf-service/docs/CONTRATO_COBRANCA_PAGAMENTOS_NFE.md",
     "C/03 - Arrays, Strings e Funções/Matrizes em C.md",
     "C/05 - Tipos Compostos/Unions em C.md",
-    "C/03 - Arrays, Strings e Funções/Recursão em C.md",
-    "C/07 - Biblioteca Padrão e IO/Tratamento de Erros em C.md",
-    "GO/06 - Tratamento de Erros/O Padrão error em Go.md",
-    "C/07 - Biblioteca Padrão e IO/stdlib e Utilitários em C.md",
-    "Sistemas Operacionais/Hardware/Dispositivos de IO.md",
     "C/05 - Tipos Compostos",
     "C/04 - Ponteiros e Memória",
     "C/03 - Arrays, Strings e Funções",
