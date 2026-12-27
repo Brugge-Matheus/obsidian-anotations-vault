@@ -9,7 +9,7 @@ source: "Linux man-pages (fork, exec, wait, waitpid, dup2, _exit); POSIX.1-2017;
 
 📚 **Referência:** páginas `man 2` do Linux (`fork`, `execve`, `waitpid`, `dup2`), POSIX.1-2017 e experimentos reais com `gcc` 13.3 em Linux x86-64 | Anterior: [[Chamadas de Sistema em C]] | Próxima: [[Threads em C (pthreads)]] | A teoria está em [[Processos]], [[O Modelo de Processos]] e [[Criação de Processos]]
 
-> 🧭 **Como ler esta nota:** em Unix, criar e rodar um programa novo são **duas operações separadas** que se encaixam: **`fork`** (cria uma **cópia** do processo atual) e **`exec`** (troca o programa que a cópia está rodando). A seção 1 define o que é um processo; a seção 2 explica o `fork` **passo a passo** (a parte que mais confunde, porque **uma chamada retorna duas vezes**); a seção 3, o `wait`; a seção 4, os **zumbis**; a seção 5, o `exec`; e a seção 6 junta tudo no padrão que o **shell** usa para rodar qualquer comando. Todos os exemplos foram **compilados e executados**, e a saída mostrada é a medida.
+> 🧭 **Como ler esta nota:** em Unix, criar e rodar um programa novo são **duas operações separadas** que se encaixam: **`fork`** (cria uma **cópia** do processo atual) e **`exec`** (troca o programa que a cópia está rodando). A seção 1 define o que é um processo; a seção 2 explica o `fork` **passo a passo** (a parte que mais confunde, porque **uma chamada retorna duas vezes**); a seção 3, o `wait` e o **código de saída** (o que os números significam); a seção 4, os **zumbis**; a seção 5, o `exec`; e a seção 6 junta tudo no padrão que o **shell** usa para rodar qualquer comando. Todos os exemplos foram **compilados e executados**, e a saída mostrada é a medida.
 
 ---
 
@@ -249,17 +249,100 @@ Um detalhe que **me pegou nos testes** desta própria nota: com a saída indo pa
 
 Receita: **`fflush(stdout)` antes do `fork`**. E, no filho, termine com **`_exit`** em vez de `exit` quando ele não deve descarregar buffers herdados (o `exit` roda os `atexit` e descarrega a `stdio`; o `_exit` encerra direto: [[stdlib e Utilitários em C]]).
 
+## 2.8 Como o filho deve terminar (e o que acontece se esquecer)
+
+O filho precisa **sair do caminho do pai** de alguma forma. As opções:
+
+| Forma | O que acontece |
+|---|---|
+| **`_exit(n)`** | encerra o processo na hora, com código `n` (seção 2.9) |
+| **`exit(n)`** | faz uma "faxina" e depois encerra com código `n` (seção 2.9) |
+| **`return n`** no `main` | equivale a `exit(n)` |
+| **`exec`** | o filho **vira outro programa**, que terminará por conta própria (seção 5) |
+| ser **morto por um sinal** | `abort()`, `kill`, erro de memória (seção 3.3) |
+
+**Se o filho esquecer, ele não fica rodando para sempre.** Ele simplesmente **cai para fora do `if`** e **continua executando o código que vinha depois**, que era pensado para o pai. Só termina quando chega ao fim do `main` (aí o `return` o encerra como a qualquer processo). Teste, **sem** `_exit` no filho:
+
+```c
+pid_t pid = fork();
+if (pid == 0) {
+    printf("[filho %d] trabalho do filho\n", getpid());
+    /* esqueci o _exit: o filho CAI para fora do if */
+}
+printf("[%d] codigo que era so do pai\n", getpid());
+if (pid > 0) wait(NULL);
+```
+
+Saída medida:
+
+```
+[filho 12397] trabalho do filho
+[12397] codigo que era so do pai       ← o FILHO executou a parte do pai
+[12396] codigo que era so do pai
+```
+
+O problema, então, é o **trabalho duplicado** (e, num laço de `fork`, a multiplicação de processos da seção 2.5), não um processo que nunca para. Por isso a regra não é "todo filho precisa chamar `exit`", e sim: **o filho precisa terminar ou virar outro programa antes de alcançar código que é só do pai**.
+
+## 2.9 `exit` × `_exit`: qual a diferença?
+
+Os dois encerram o processo e aceitam o código de saída. A diferença é **o que fazem antes de encerrar**:
+
+| | `exit(n)` (`<stdlib.h>`) | `_exit(n)` (`<unistd.h>`) |
+|---|---|---|
+| Chama as funções registradas com `atexit` | **sim** | não |
+| **Descarrega e fecha** os arquivos da `stdio` (`printf` pendente, `FILE *`) | **sim** | **não** |
+| Apaga arquivos criados com `tmpfile` | sim | não |
+| Encerra o processo | sim (chamando `_exit` no fim) | **sim, direto**, é a chamada de sistema |
+
+Em palavras: o **`exit` faz a faxina** da biblioteca C e só então chama o `_exit`. O **`_exit` vai direto ao kernel**, sem faxina.
+
+Num processo comum, você quer a faxina (por isso `return` no `main` e `exit` fazem isso). **No filho de um `fork`, a faxina costuma ser indesejada**, porque o filho tem **cópias** do buffer e dos `atexit` do pai. Teste: o pai registra uma função com `atexit` e deixa texto pendente no buffer antes do `fork`; o filho termina com `_exit` num caso e com `exit` no outro.
+
+```c
+static void limpeza(void) { printf("[atexit] rodei no pid %d\n", getpid()); }
+...
+atexit(limpeza);                                          // registrada ANTES do fork
+printf("texto pendente no buffer (pid pai=%d)", getpid()); // sem \n: fica no buffer
+pid_t pid = fork();
+if (pid == 0) { if (usa_exit) exit(0); else _exit(0); }
+waitpid(pid, NULL, 0);
+printf("\n[pai] fim\n");
+```
+
+Saída medida (para um *pipe*):
+
+```
+── filho com _exit ──────────────────────────────────────
+texto pendente no buffer (pid pai=12380)
+[pai] fim
+[atexit] rodei no pid 12380                  ← a limpeza rodou UMA vez, no pai
+
+── filho com exit ───────────────────────────────────────
+texto pendente no buffer (pid pai=12383)[atexit] rodei no pid 12385   ← o FILHO descarregou a cópia do buffer
+texto pendente no buffer (pid pai=12383)                              ← e o pai descarregou a dele: texto DUPLICADO
+[pai] fim
+[atexit] rodei no pid 12383
+```
+
+Com `exit` no filho, o texto pendente saiu **duas vezes** e a função do `atexit` rodou **também no filho** (pid 12385). Com `_exit`, nada disso aconteceu.
+
+**Regra prática:**
+
+- **Filho de `fork`** que não vai fazer `exec`: termine com **`_exit`** (se o filho imprimiu algo que quer garantir, faça `fflush(stdout)` antes).
+- **Filho cujo `exec` falhou:** `_exit(127)`.
+- **Processo normal** (o programa principal): `return` ou `exit`, que fazem a faxina correta.
+
 ---
 
-# ⏳ 3. `wait` e `waitpid`: esperar o filho e ler como ele terminou
+# ⏳ 3. `wait`, `waitpid` e o código de saída
 
 ```c
 #include <sys/wait.h>
-pid_t wait(int *status);                           // espera QUALQUER filho terminar
+pid_t wait(int *status);                           // espera UM filho terminar (qualquer um)
 pid_t waitpid(pid_t pid, int *status, int opcoes); // espera um filho específico
 ```
 
-O pai chama `waitpid` por **dois motivos**:
+O pai chama uma delas por **dois motivos**:
 
 1. **Esperar** o filho terminar (a chamada **bloqueia**, ou seja, o pai fica parado até lá).
 2. **Recolher** o estado de saída do filho. Sem isso, o filho fica como zumbi (seção 4).
@@ -272,9 +355,32 @@ Os argumentos de `waitpid(pid, &status, 0)`:
 | `&status` | **endereço** de um `int` onde o kernel grava como o filho terminou (`NULL` se você não quer saber) |
 | `opcoes`  | `0` = esperar até terminar (`WNOHANG` = não esperar, só consultar)                                 |
 
-`wait(&st)` equivale a `waitpid(-1, &st, 0)`: "espere qualquer filho". O retorno é o **PID do filho recolhido**, ou `-1` se deu erro.
+O retorno é o **PID do filho recolhido**, ou `-1` se deu erro (por exemplo, não há filhos).
 
-## 3.1 O `status` é um número codificado
+## 3.1 `wait` × `waitpid`: nenhum dos dois espera "todos"
+
+| Chamada | Espera por | Volta quando |
+|---|---|---|
+| `wait(&st)` | **qualquer** filho | o **primeiro** filho terminar |
+| `waitpid(pid, &st, 0)` | o filho **`pid`** | **aquele** filho terminar |
+| `waitpid(-1, &st, 0)` | qualquer filho | igual ao `wait` |
+
+Cada chamada **recolhe um único filho**. O `wait` **não** espera todos terminarem: volta assim que **o primeiro** termina. Teste: o pai cria um filho **lento** (dorme 2 s, sai com código 2) e um **rápido** (dorme 1 s, sai com código 1) e chama `wait` **sem laço**, três vezes seguidas:
+
+```
+criei lento=12393 rapido=12394
+wait #1 voltou: pid=12394 codigo=1  (lento? nao)     ← voltou com o RÁPIDO, depois de ~1 s
+wait #2 voltou: pid=12393 codigo=2                   ← voltou com o LENTO, depois de ~2 s
+wait #3 voltou: -1                                   ← não restam filhos
+```
+
+Consequências:
+
+- Com **um filho**, **uma** chamada basta: `wait(NULL);` (como no exemplo da seção 2.7). Não precisa de laço.
+- Com **N filhos**, são necessárias **N chamadas**. O laço `while (wait(&st) > 0)` é só a forma mais comum de fazer isso quando você não sabe quantos restam, mas **não é obrigatório**: um `for` de N voltas funciona, e `waitpid` do PID de cada filho (guardados num array) também.
+- Use **`waitpid(pid, ...)`** quando precisa do resultado de **um filho em particular**; use **`wait`** quando qualquer um serve (ou quando só há um).
+
+## 3.2 O `status` é um número codificado
 
 O `status` **não é** simplesmente o código de saída. É um número em que **vários dados estão empacotados em bits** ([[Operações com Bits em C]]). Medi dois casos:
 
@@ -292,18 +398,82 @@ morto pelo sinal 6 (abort):    0x0006     bits 0–6  = 6     → número do sin
 
 Por isso você **não lê o `status` direto**. Usa **macros** que extraem cada parte:
 
-| Macro             | Pergunta                                             | Medido             |
-| ----------------- | ---------------------------------------------------- | ------------------ |
-| `WIFEXITED(st)`   | terminou **normalmente** (`exit`/`return`)?          | `1` com `_exit(7)` |
-| `WEXITSTATUS(st)` | qual o **código de saída**? (só vale se `WIFEXITED`) | `7`                |
-| `WIFSIGNALED(st)` | foi **morto por um sinal**?                          | `1` com `abort()`  |
-| `WTERMSIG(st)`    | qual **sinal**? (só vale se `WIFSIGNALED`)           | `6` (`SIGABRT`)    |
+| Macro | Pergunta | Devolve |
+|---|---|---|
+| `WIFEXITED(st)` | o processo terminou **por conta própria** (`exit`, `_exit`, `return`)? | verdadeiro/falso |
+| `WEXITSTATUS(st)` | qual foi o **código de saída**? (só vale se `WIFEXITED` for verdadeiro) | o código, de 0 a 255 |
+| `WIFSIGNALED(st)` | o processo foi **morto por um sinal**? | verdadeiro/falso |
+| `WTERMSIG(st)` | qual foi o **sinal**? (só vale se `WIFSIGNALED` for verdadeiro) | o número do sinal |
 
-Para o `abort()` do filho, o pai viu `WIFEXITED = 0`, `WIFSIGNALED = 1` e `WTERMSIG = 6`; mais em [[Sinais em C]]. O código `0` = sucesso é a mesma convenção de [[Tratamento de Erros em C]].
+## 3.3 Duas formas de terminar: código de saída × sinal
 
-## 3.2 Esperar todos os filhos
+Aqui está a pergunta que realmente importa, e a sua leitura está certa: **primeiro** descobre-se **como** o processo terminou, e **só depois** se olha o número, que tem **significado diferente** em cada caso.
 
-`wait` **sem filhos restantes** devolve `-1` (`errno = ECHILD`). Isso serve para **esperar todos** os filhos num laço, recolhendo **um por volta**:
+| Como terminou | Quem decidiu o número | Macros | Exemplo |
+|---|---|---|---|
+| **Por conta própria** (`exit`, `_exit`, `return`) | **o programador**: o código que ele escolheu | `WIFEXITED` → `WEXITSTATUS` | `_exit(6)` → código **6** |
+| **Morto por um sinal** (`abort()`, `kill`, erro de memória) | **o sistema**: o número do sinal | `WIFSIGNALED` → `WTERMSIG` | `abort()` → sinal **6** (`SIGABRT`) |
+
+Medido, com o mesmo número 6 nos dois casos e outros finais:
+
+```
+_exit(6)       bruto=0x0600  saiu normal, codigo=6
+abort()        bruto=0x0006  morto por sinal 6
+*NULL = 1      bruto=0x000b  morto por sinal 11          (SIGSEGV: acesso inválido à memória)
+```
+
+O **`6` do `_exit(6)` e o `6` do `abort()` não têm nada a ver um com o outro**: um é um código escolhido por quem escreveu o filho; o outro é o número do sinal `SIGABRT`, escolhido pelo sistema. Estão em campos diferentes do `status` (`0x0600` × `0x0006`), e é por isso que o pai **precisa testar `WIFEXITED`/`WIFSIGNALED` antes** de ler o número. Já os `1` que aparecem em tabelas anteriores (como `WIFSIGNALED = 1`) são **verdadeiro**, e não um código. Sinais em detalhe: [[Sinais em C]].
+
+## 3.4 Que número usar no código de saída?
+
+Para o **código de saída**, o sistema só garante duas coisas: ele é um número de **0 a 255** e o pai o recebe. O **significado** é uma **convenção**.
+
+- Só cabem **8 bits**: valores fora da faixa são cortados. Medido: `_exit(300)` virou **44** (300 − 256) e `_exit(-1)` virou **255**.
+- A convenção universal: **`0` = sucesso** e **diferente de zero = falha** (é o que `if`/`&&` do shell usam).
+- A linguagem C padroniza **só duas constantes**, em `<stdlib.h>`: **`EXIT_SUCCESS`** (valor `0`) e **`EXIT_FAILURE`** (valor `1`, medido).
+- **Além disso, o significado é seu.** Se o seu programa precisa distinguir tipos de falha, você **define os seus códigos e os documenta**. É o mesmo princípio dos códigos de erro de [[Tratamento de Erros em C]].
+
+Um exemplo completo e testado, em que o filho avisa **por que** falhou e o pai reage de acordo:
+
+```c
+enum { OK = 0, ERRO_USO = 2, ERRO_ARQUIVO = 3, ERRO_REDE = 4 };   // os NOSSOS códigos
+
+pid_t pid = fork();
+if (pid == 0) {
+    FILE *f = fopen("nao_existe.txt", "r");
+    if (!f) _exit(ERRO_ARQUIVO);              // o filho informa o MOTIVO da falha
+    fclose(f);
+    _exit(OK);
+}
+int st; waitpid(pid, &st, 0);
+if (WIFEXITED(st)) {                          // terminou por conta própria: olha o código
+    switch (WEXITSTATUS(st)) {
+        case OK:           printf("[pai] filho terminou bem\n"); break;
+        case ERRO_ARQUIVO: printf("[pai] filho nao achou o arquivo\n"); break;
+        default:           printf("[pai] filho falhou com codigo %d\n", WEXITSTATUS(st));
+    }
+} else if (WIFSIGNALED(st)) {                 // foi morto: olha o sinal
+    printf("[pai] filho foi MORTO pelo sinal %d\n", WTERMSIG(st));
+}
+```
+
+Passo a passo: o filho tenta abrir um arquivo inexistente; como falhou, sai com `ERRO_ARQUIVO` (3); o pai testa **primeiro** `WIFEXITED` (terminou por conta própria) e então usa um `switch` sobre o código. Saída medida: `[pai] filho nao achou o arquivo`.
+
+**Convenções que já existem** (úteis para o seu programa conversar com o resto do sistema):
+
+| Código | Significado | Origem |
+|---|---|---|
+| `0` | sucesso | universal |
+| `1` | falha genérica (o `grep` usa `1` para "não encontrou": medido) | `EXIT_FAILURE` |
+| `64` a `78` | erros comuns de ferramentas (`EX_USAGE` = 64, `EX_DATAERR` = 65, `EX_NOINPUT` = 66, `EX_UNAVAILABLE` = 69...) | cabeçalho `<sysexits.h>` (existe no ambiente de teste) |
+| `127` | comando **não encontrado** (medido) | convenção do shell |
+| `128 + n` | o processo foi **morto pelo sinal `n`** (medido: `kill -9` → `137`) | convenção do **shell** para a variável `$?` |
+
+O último item vale para o **shell**, que precisa caber tudo num único número (`$?`). No seu programa em C, com `waitpid`, você enxerga a diferença **direto** (`WIFEXITED` × `WIFSIGNALED`) e não precisa dessa conversão.
+
+## 3.5 Esperar todos os filhos
+
+`wait` **sem filhos restantes** devolve `-1` (`errno = ECHILD`). Isso permite o laço que recolhe **um filho por volta** até acabarem:
 
 ```c
 int st, n = 0;
@@ -357,9 +527,11 @@ depois do wait:
 
 Um programa que cria filhos e **nunca chama `wait`** acumula zumbis ([[Término de Processos]]). Com poucos, é inofensivo; com muitos, esgota a tabela de processos. (Outra forma de recolhê-los é tratar o sinal `SIGCHLD`, que o kernel envia ao pai quando um filho termina: [[Sinais em C]].)
 
+**O pai é obrigado a chamar `wait`?** O compilador e o sistema não obrigam, mas é **a prática correta**. Sem `wait`, o filho fica zumbi **até o pai terminar**; quando o pai termina, os zumbis são herdados pelo PID 1, que os recolhe. Por isso, em um programa **curto**, esquecer o `wait` é quase inofensivo. Em um programa **longo** (um servidor, um shell) que cria filhos o tempo todo, os zumbis **se acumulam** até esgotar a tabela de processos. Regra: **todo pai de longa duração deve recolher os seus filhos**.
+
 ## Órfão
 
-Se o **pai morre antes do filho**, o filho vira **órfão** e é **adotado** pelo processo de PID 1, que passa a ser o novo pai e recolhe o seu fim. Medido: um filho que dormia um segundo enquanto o pai saía viu o seu `getppid()` mudar para `1` ([[Processo raiz (PID 1)]]).
+Se o **pai morre antes do filho**, o filho **não morre junto**: ele continua rodando normalmente, vira **órfão** e é **adotado** pelo processo de PID 1, que passa a ser o novo pai e recolhe o seu fim. Medido: um filho que dormia um segundo enquanto o pai saía viu o seu `getppid()` mudar para `1` ([[Processo raiz (PID 1)]]).
 
 ---
 
@@ -541,6 +713,10 @@ char *a4[] = {"programa_inexistente", NULL};      executa(a4);   // "No such fil
 | Usar o código depois do `exec` como se rodasse | só roda se o `exec` **falhou** | tratar a falha e `_exit(127)` |
 | Ler `WEXITSTATUS` sem `WIFEXITED` | valor sem sentido | testar a macro antes |
 | Tratar o `status` como o código de saída | `1792` em vez de `7` | usar as macros `W...` |
+| Achar que `wait` espera **todos** os filhos | o pai segue quando só o primeiro terminou | uma chamada por filho (laço ou `waitpid` de cada PID) |
+| Filho sem `_exit` | cai para fora do `if` e executa o código do pai | `_exit`, `return` ou `exec` no filho |
+| `exit` no filho de um `fork` | buffer e `atexit` do pai rodam de novo no filho | `_exit` (e `fflush` antes, se precisar) |
+| Ler `WEXITSTATUS` num processo morto por sinal | número sem sentido (o código não existe) | testar `WIFEXITED` antes e `WIFSIGNALED` no outro caso |
 | `fork` em laço sem controle | *fork bomb*: esgota o sistema | limitar e recolher os filhos |
 | Contar com a ordem pai × filho | resultado varia | sincronizar com `wait` |
 
@@ -553,7 +729,11 @@ char *a4[] = {"programa_inexistente", NULL};      executa(a4);   // "No such fil
 - Cada `fork` **dobra** os processos que o executam: dois `fork` seguidos dão **4** processos; num laço, o filho precisa dar `_exit` para não multiplicar
 - **Memória separada:** o filho altera `global`/`local` (110/101) e o pai segue com 10/1 (*copy-on-write* por baixo); já os **arquivos abertos** são **compartilhados** (mesmo cursor); a ordem de execução pai × filho **não é garantida**
 - O filho herda o **buffer da `stdio`**: texto pendente sai **duas vezes**; use `fflush` antes do `fork` e `_exit` no filho
-- **`waitpid`** espera o filho e recolhe o código; o `status` é **empacotado em bits** (`exit(7)` → `1792`), então decifre com `WIFEXITED`/`WEXITSTATUS` e `WIFSIGNALED`/`WTERMSIG` (sinal 6 no `abort`); `wait` sem filhos devolve `-1`
+- O filho deve **terminar ou virar outro programa** antes de alcançar o código do pai; se esquecer, **não roda para sempre**, mas **cai para fora do `if`** e executa o que era do pai
+- **`exit`** faz a faxina da biblioteca C (`atexit`, descarrega a `stdio`) e chama **`_exit`**, que vai direto ao kernel; no filho de um `fork`, use **`_exit`** para não duplicar buffers e `atexit` do pai
+- **`wait`** recolhe **um** filho (o primeiro a terminar), **`waitpid`** um filho específico; nenhum espera "todos": com N filhos, N chamadas (o laço `while (wait(&st) > 0)` é só a forma comum)
+- O `status` é **empacotado em bits** (`exit(7)` → `1792`); descubra **como** terminou (`WIFEXITED` × `WIFSIGNALED`) e **só então** leia o número: `WEXITSTATUS` (código **escolhido pelo programador**) ou `WTERMSIG` (sinal **escolhido pelo sistema**); `wait` sem filhos devolve `-1`
+- **Código de saída:** de 0 a 255 (`_exit(300)` → 44); `0` = sucesso; a linguagem só padroniza `EXIT_SUCCESS` (0) e `EXIT_FAILURE` (1); o resto é **convenção sua** (documente) ou do sistema (`127` = não encontrado, `128+n` no shell = morto pelo sinal `n`, `<sysexits.h>`)
 - **Zumbi** = filho terminado e **não recolhido** (estado `Z` no `ps`); **órfão** = filho cujo pai morreu, adotado pelo PID 1
 - **`exec`** **troca** o programa do processo (mesmo PID, mesmos descritores); se der certo, **não retorna**; família `l`/`v` (argumentos em lista/vetor), `p` (usa `PATH`), `e` (ambiente); lista termina em `(char *)NULL`; falha → `_exit(127)`
 - **Padrão do shell:** `fork` + `exec` + `wait`; entre `fork` e `exec` o filho redireciona com `dup2` (é assim que `ls > saida.txt` funciona)
