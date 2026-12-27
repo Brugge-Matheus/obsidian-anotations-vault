@@ -547,14 +547,14 @@ Na analogia do cozinheiro: ele continua sendo o mesmo, mas **troca de receita** 
 
 Não existe uma função chamada `exec`. Esse é o nome da **família**, que tem seis funções, todas em `<unistd.h>`. As seis fazem **a mesma coisa** (trocar o programa). O que muda é só **como você informa** três dados: onde está o programa, os argumentos e o ambiente.
 
-| Função | Programa | Argumentos | Variáveis de ambiente |
-|---|---|---|---|
-| **`execl`** | caminho (`"/bin/ls"`) | um a um | herda as atuais |
-| **`execlp`** | nome (`"ls"`) | um a um | herda as atuais |
-| **`execle`** | caminho | um a um | **você passa** |
-| **`execv`** | caminho | num array | herda as atuais |
-| **`execvp`** | nome | num array | herda as atuais |
-| **`execve`** | caminho | num array | **você passa** |
+| Função       | Programa              | Argumentos | Variáveis de ambiente |
+| ------------ | --------------------- | ---------- | --------------------- |
+| **`execl`**  | caminho (`"/bin/ls"`) | um a um    | herda as atuais       |
+| **`execlp`** | nome (`"ls"`)         | um a um    | herda as atuais       |
+| **`execle`** | caminho               | um a um    | **você passa**        |
+| **`execv`**  | caminho               | num array  | herda as atuais       |
+| **`execvp`** | nome                  | num array  | herda as atuais       |
+| **`execve`** | caminho               | num array  | **você passa**        |
 
 Não é preciso decorar: o nome é `exec` + letras, e cada letra tem um significado.
 
