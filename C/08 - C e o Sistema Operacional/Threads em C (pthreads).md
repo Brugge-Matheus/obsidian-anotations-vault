@@ -8,278 +8,364 @@ source: "POSIX Threads (pthreads, POSIX.1-2017); páginas man de pthread_create,
 ---
 # Threads em C (pthreads)
 
-📚 **Referência:** POSIX.1-2017 (biblioteca `pthreads`), páginas `man 3` do Linux e experimentos reais com `gcc` 13.3 e ThreadSanitizer em Linux x86-64 | Anterior: [[Processos em C]] | Próxima: [[Sinais em C]] | A teoria está em [[O Modelo Clássico de Thread]], [[Threads POSIX]] e [[Mutexes]]
+📚 **Referência:** POSIX.1-2017 (biblioteca `pthreads`), páginas `man 3` do Linux e experimentos reais com `gcc` 13.3 e ThreadSanitizer em Linux x86-64 (2 núcleos) | Anterior: [[Processos em C]] | Próxima: [[Sinais em C]] | A teoria está em [[O Modelo Clássico de Thread]], [[Threads POSIX]] e [[Mutexes]]
 
-> 🧭 **Como ler esta nota:** uma ***thread*** é uma "linha de execução" **dentro** de um processo. Diferente de um processo filho (que tem memória **própria**), as threads de um mesmo processo **compartilham a memória**, e é isso que dá velocidade e também gera o maior problema da seção 4: a **condição de corrida**. A seção 1 compara com processos; a 2 mostra como criar e esperar uma thread; a 3 mostra o que é compartilhado e o que não é; a **4 mostra o bug acontecendo** (contador errado) e a **5 o conserta** com `mutex`; a 6 apresenta a **variável de condição** (esperar um evento).
+> 🧭 **Como ler esta nota:** threads fazem várias coisas ao mesmo tempo **dentro do mesmo programa**, dividindo a mesma memória. A seção 2 mostra como criar e esperar, a 3 o que é dividido, a 4 o problema que isso causa, a 5 a solução (`mutex`) e a 6 como esperar um aviso. Cada exemplo é um programa completo: salve como `teste.c` e rode com `gcc -Wall teste.c -o teste -pthread && ./teste`.
 
 ---
 
-# 🧵 1. O que é uma thread (e a diferença para um processo)
+# 🧵 1. O que é uma thread
 
-> 💡 ***Thread* (linha de execução):** uma sequência de instruções que roda **dentro de um processo**, em paralelo (ou alternando) com outras threads do **mesmo** processo. Todo programa tem pelo menos uma, a que executa o `main`.
+> 💡 ***Thread*:** uma linha de execução dentro de um processo. Todo programa começa com uma, a que roda o `main`, e pode criar outras.
 
-Imagine um **restaurante** (o processo, com uma cozinha, uma despensa, um estoque) onde vários **cozinheiros** (as threads) trabalham ao mesmo tempo. Todos usam a **mesma despensa** (memória compartilhada); cada um tem a sua **bancada** (pilha própria).
+O processo é uma **cozinha**; as threads são os **cozinheiros**. Todos usam a mesma despensa (a memória), e cada um tem a sua tábua de corte (a pilha, com as variáveis locais).
 
-| | **Processo** (`fork`) | **Thread** (`pthread_create`) |
+| | Processo (`fork`) | Thread |
 |---|---|---|
-| Memória (variáveis globais, *heap*) | **separada** (cópia) | **compartilhada** |
-| Pilha (variáveis locais) | própria | **própria de cada thread** |
-| Descritores de arquivo | herdados (cópia) | **os mesmos** |
-| Custo de criação | maior | **menor** |
-| Comunicação | precisa de *pipes*, *sockets*... | basta **ler/escrever variáveis** |
-| Risco | baixo (isolamento) | **alto: dados compartilhados** |
-| Se uma quebra | só ela cai | um `Segmentation fault` **derruba o processo todo** |
+| Memória | copiada, separada | **a mesma** |
+| Trocar dados | precisa de *pipe* | basta usar a mesma variável |
+| Tempo para criar (medido) | cerca de 140 µs | cerca de 40 µs |
+| Se um falha (`Segmentation fault`) | os outros continuam | **cai o programa inteiro** |
 
-Usos típicos: manter a interface responsiva enquanto algo demora, **aproveitar vários núcleos** do processador, atender vários clientes de um servidor ([[Servidores Single Threaded, Multi Threaded e Orientado a eventos]], [[Utilização de Threads]]).
+Servem para usar vários núcleos do processador, ou para uma parte do programa não travar enquanto outra espera ([[Utilização de Threads]]).
+
+## As funções desta nota
+
+| Função | O que faz | Sintaxe |
+|---|---|---|
+| **`pthread_create`** | cria uma thread | `pthread_create(&t, NULL, funcao, &dado);` |
+| **`pthread_join`** | espera a thread terminar | `pthread_join(t, NULL);` |
+| **`pthread_mutex_lock`** | fecha a trava, ou espera por ela | `pthread_mutex_lock(&trava);` |
+| **`pthread_mutex_unlock`** | abre a trava | `pthread_mutex_unlock(&trava);` |
+| **`pthread_cond_wait`** | dorme até receber um aviso | `pthread_cond_wait(&aviso, &trava);` |
+| **`pthread_cond_signal`** | avisa uma thread que dorme | `pthread_cond_signal(&aviso);` |
+
+Todas vêm de `<pthread.h>` e retornam **`0`** se deu certo, ou **o próprio código do erro**. Diferente das chamadas de sistema, **não** devolvem `-1` nem usam `errno`.
 
 ---
 
-# 🧰 2. Criar e esperar uma thread
+# 🧰 2. Criar e esperar
 
 ```c
+#include <stdio.h>
 #include <pthread.h>
 
-int pthread_create(pthread_t *thread, const pthread_attr_t *attr,
-                   void *(*funcao)(void *), void *arg);
-int pthread_join(pthread_t thread, void **retorno);
-```
-
-| Parâmetro | Significado |
-|---|---|
-| `thread` | onde o sistema guarda o **identificador** da nova thread |
-| `attr` | atributos (tamanho da pilha etc.); `NULL` = padrão |
-| `funcao` | a função que a thread vai executar (um **ponteiro para função**: [[Funções e Ponteiros em C]]) |
-| `arg` | **um** ponteiro `void *` entregue à função |
-
-A função da thread **precisa** ter exatamente esta forma: recebe `void *` e devolve `void *`. Como só passa **um** argumento, usa-se o truque de passar o **endereço** de uma variável ou struct ([[Ponteiros em C]]).
-
-## Exemplo passo a passo
-
-```c
-static void *dobra(void *arg) {          // ① função da thread
-    int *x = arg;                        // ② converte o void * de volta para int *
-    *x *= 2;                             // ③ trabalha na variável do chamador
-    return NULL;                         // ④ terminou (nada a devolver)
+static void *dobra(void *arg) {               // ① o código que a thread vai rodar
+    int *x = arg;                             // ② recupera o tipo verdadeiro
+    *x = *x * 2;
+    return NULL;                              // ③ a thread termina aqui
 }
 
 int main(void) {
     int v = 21;
     pthread_t t;
-    pthread_create(&t, NULL, dobra, &v); // ⑤ cria a thread; ela começa a rodar dobra(&v)
-    pthread_join(t, NULL);               // ⑥ ESPERA a thread terminar
-    printf("%d\n", v);                   // 42
+
+    pthread_create(&t, NULL, dobra, &v);      // ④ começa a rodar dobra(&v)
+    pthread_join(t, NULL);                    // ⑤ espera ela terminar
+
+    printf("v = %d\n", v);
+    return 0;
 }
 ```
 
-Pontos importantes:
+- **①** A função da thread tem **sempre** esta forma: recebe um `void *` e devolve um `void *`.
+- **②** `void *` é um endereço sem tipo ([[Ponteiros em C]]). Aqui voltamos a tratá-lo como `int *`.
+- **③** Quando a função retorna, a thread acaba.
+- **④** Cria a thread. O `main` **não** espera: segue para a linha seguinte enquanto ela roda.
+- **⑤** Aqui sim o `main` para e espera. É o `wait` das threads.
 
-- **`pthread_create` retorna imediatamente**: a thread roda **ao mesmo tempo** que o `main`. Sem o `pthread_join`, o `main` poderia terminar (e o programa inteiro encerrar, matando a thread) antes de ela acabar.
-- **`pthread_join`** é o `wait` das threads: **bloqueia** até a thread terminar. Medido: `dobra via thread: 42`.
-- A função devolve `void *`; se quiser devolver um resultado, o `join` o entrega no segundo argumento (`void **retorno`). O mais simples é escrever na variável compartilhada, como acima.
-- Ambos devolvem `0` em sucesso e um **código de erro** (e **não** `-1`/`errno`) em falha.
-
-> ⚠️ **O endereço que você passa precisa continuar válido** enquanto a thread o usa. Passar `&i` de uma variável de laço que muda (ou que sai de escopo) é um erro clássico: a thread lê um valor diferente do esperado ([[Stack vs Heap em C]]). Guarde os argumentos num array próprio (`int ids[4]`) ou no *heap*.
-
-## Compilar: `-pthread`
-
-```bash
-gcc programa.c -o programa -pthread
+```
+v = 42
 ```
 
-A *flag* `-pthread` liga a biblioteca e ativa as definições corretas ([[Bibliotecas Estáticas e Dinâmicas em C]]). No teste, com a `glibc` atual, o programa também **ligou sem a flag** (a parte de threads foi incorporada à biblioteca C), mas **use sempre** `-pthread` para o código ser portável e correto em outros sistemas.
+Os quatro argumentos de `pthread_create(&t, NULL, dobra, &v)`:
 
----
-
-# 🗂️ 3. O que é compartilhado e o que não é
-
-Cada thread tem a sua **própria pilha** (variáveis locais e parâmetros) e os seus registradores; **todo o resto é comum** ([[Stack vs Heap em C]]):
-
-| | Compartilhado entre as threads? |
+| Argumento | O que é |
 |---|---|
-| Variáveis **globais** e `static` | **sim** |
-| Memória do ***heap*** (`malloc`) | **sim** |
-| Código | **sim** |
-| Descritores de arquivo | **sim** |
-| Variáveis **locais** (pilha) | **não**: uma cópia por thread |
-| `errno` | **não**: cada thread tem o seu |
-| Variáveis `_Thread_local` | **não**: uma cópia por thread |
+| `&t` | onde guardar o identificador da thread |
+| `NULL` | configurações (`NULL` = as padrão) |
+| `dobra` | a função que ela vai rodar ([[Funções e Ponteiros em C]]) |
+| `&v` | o dado entregue à função |
 
-O especificador **`_Thread_local`** (C11) faz uma **global** ter **uma cópia por thread**. Teste: duas threads sucessivas incrementam uma global comum `g` e uma `_Thread_local tl`:
+> ⚠️ Sem o `pthread_join`, o `main` pode terminar primeiro. Quando o `main` termina, o programa acaba e **mata as threads** no meio do trabalho.
 
-```c
-static int g = 0;                        // compartilhada
-static _Thread_local int tl = 0;         // uma cópia por thread
-// em cada thread:  g += 1;  tl += 10 * id;
-```
+## 2.1 Várias threads, cada uma com o seu dado
 
-Saída medida:
-
-```
-thread 1: tl=10
-thread 2: tl=20          ← cada thread começou do seu próprio tl = 0
-g=2 (compartilhada), tl da main=0 (cada thread tem a sua)
-```
-
-`g` acumulou as duas somas (`2`), mas o `tl` do `main` continuou `0`: cada thread mexeu na **sua** cópia.
-
----
-
-# 💥 4. A condição de corrida (*race condition*)
-
-Como as threads compartilham variáveis, **duas threads mexendo na mesma variável ao mesmo tempo** podem se atrapalhar ([[Race Condition]]). O teste a seguir é o coração desta nota:
+A função recebe **um** argumento só. Para passar mais coisas, e para receber o resultado, use uma struct por thread:
 
 ```c
-static long contador = 0;
-#define N 1000000
+#include <stdio.h>
+#include <pthread.h>
 
-static void *incrementa(void *arg) {
-    for (int i = 0; i < N; i++) contador++;      // 1 milhão de vezes
+#define N 3
+
+typedef struct { int id; int resultado; } Tarefa;
+
+static void *trabalha(void *arg) {
+    Tarefa *t = arg;
+    t->resultado = t->id * 10;                // escreve na SUA tarefa
     return NULL;
 }
-// 4 threads rodando incrementa(), depois join em todas
+
+int main(void) {
+    pthread_t threads[N];
+    Tarefa tarefas[N];                        // ① uma tarefa para cada thread
+
+    for (int i = 0; i < N; i++) {
+        tarefas[i].id = i + 1;
+        int erro = pthread_create(&threads[i], NULL, trabalha, &tarefas[i]);   // ②
+        if (erro != 0) { fprintf(stderr, "erro %d ao criar thread\n", erro); return 1; }
+    }
+
+    for (int i = 0; i < N; i++) {             // ③ um join para cada thread
+        pthread_join(threads[i], NULL);
+        printf("thread %d devolveu %d\n", tarefas[i].id, tarefas[i].resultado);
+    }
+    return 0;
+}
 ```
 
-O esperado: 4 threads × 1 000 000 = **4 000 000**. Medido, em três execuções seguidas:
+- **①** Um array com uma `Tarefa` para cada thread. Nenhuma mexe na da outra.
+- **②** Cada thread recebe o endereço da **sua** tarefa.
+- **③** Primeiro cria todas, depois espera todas. Se o `join` ficasse no primeiro laço, elas rodariam uma de cada vez.
 
 ```
-SEM mutex: esperado 4000000, obtido 1960025
-SEM mutex: esperado 4000000, obtido 2594514
-SEM mutex: esperado 4000000, obtido 1673493
+thread 1 devolveu 10
+thread 2 devolveu 20
+thread 3 devolveu 30
 ```
 
-O resultado é **errado** e **diferente a cada execução**. Isso é o que torna esses bugs tão difíceis: nem sempre aparecem, e nunca do mesmo jeito.
-
-## Por que acontece
-
-`contador++` parece **uma** operação, mas é **três**:
-
-```
-1. LER    o valor de contador da memória para um registrador
-2. SOMAR  1 no registrador
-3. ESCREVER o registrador de volta na memória
-```
-
-Se duas threads se intercalam no meio desses passos, uma **apaga** o trabalho da outra:
-
-```
- contador = 5
- Thread A:  lê 5 ─────────────► soma → 6 ─────────► escreve 6
- Thread B:       lê 5 ──► soma → 6 ──► escreve 6
-                                                    contador = 6   (deveria ser 7!)
-```
-
-Duas somas aconteceram, mas só uma "valeu": uma **atualização perdida**.
-
-## O detector: ThreadSanitizer
-
-O gcc tem uma ferramenta que **detecta** esses acessos ([[Erros Clássicos de Memória em C]] mostra os outros *sanitizers*):
-
-```bash
-gcc -g -fsanitize=thread -pthread programa.c -o programa
-```
-
-Saída medida no programa acima:
-
-```
-WARNING: ThreadSanitizer: data race
-  Write of size 8 at 0x... by thread T3:
-  Previous write of size 8 at 0x... by thread T1:
-SUMMARY: ThreadSanitizer: data race ... in incrementa
-```
-
-Ele apontou **a linha** e as **duas threads** que escreveram no mesmo lugar sem coordenação (*data race*).
+> ⚠️ Não passe `&i` do laço. Todas receberiam o endereço da **mesma** variável, que muda enquanto elas rodam.
 
 ---
 
-# 🔒 5. A solução: o *mutex* (exclusão mútua)
+# 🗂️ 3. O que é compartilhado
 
-> 💡 ***Mutex*** (*mutual exclusion*, "exclusão mútua"): uma **trava**. Só **uma thread por vez** pode estar com ela. Quem tentar pegar a trava ocupada **espera** até a dona soltá-la ([[Mutexes]], [[Regiões Críticas]]).
-
-O trecho que **não pode** ser executado por duas threads ao mesmo tempo é a ***região crítica***. Colocamos a trava em volta dela:
+| Compartilhado por todas | Um para cada thread |
+|---|---|
+| variáveis globais e `static` | variáveis locais (a pilha) |
+| memória do `malloc` | `errno` |
+| arquivos abertos | variáveis `_Thread_local` |
 
 ```c
-static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;     // a trava, já inicializada
+#include <stdio.h>
+#include <pthread.h>
 
-static void *incrementa(void *arg) {
-    for (int i = 0; i < N; i++) {
-        pthread_mutex_lock(&trava);        // pega a trava (espera se estiver ocupada)
-        contador++;                        // região crítica: só UMA thread por vez aqui
-        pthread_mutex_unlock(&trava);      // solta a trava
+static int global = 0;                        // uma só, de todas as threads
+static _Thread_local int minha = 0;           // uma cópia para cada thread
+
+static void *soma(void *arg) {
+    (void)arg;
+    int local = 0;                            // na pilha: também é uma por thread
+    global++; minha++; local++;
+    printf("[thread] global=%d minha=%d local=%d\n", global, minha, local);
+    return NULL;
+}
+
+int main(void) {
+    pthread_t t;
+    for (int i = 0; i < 2; i++) {             // uma depois da outra
+        pthread_create(&t, NULL, soma, NULL);
+        pthread_join(t, NULL);
+    }
+    printf("[main]   global=%d minha=%d\n", global, minha);
+    return 0;
+}
+```
+
+```
+[thread] global=1 minha=1 local=1
+[thread] global=2 minha=1 local=1
+[main]   global=2 minha=0
+```
+
+A `global` acumulou as duas somas. A `minha` começou do zero em cada thread, por causa do `_Thread_local`, e o `main` tem a cópia dele, que ninguém tocou.
+
+---
+
+# 💥 4. O problema: condição de corrida
+
+Quatro threads somam 1 milhão cada, na mesma variável. O total deveria ser 4 milhões:
+
+```c
+#include <stdio.h>
+#include <pthread.h>
+
+static long contador = 0;
+
+static void *conta(void *arg) {
+    (void)arg;
+    for (int i = 0; i < 1000000; i++)
+        contador++;                           // todas mexem na MESMA variável
+    return NULL;
+}
+
+int main(void) {
+    pthread_t t[4];
+    for (int i = 0; i < 4; i++) pthread_create(&t[i], NULL, conta, NULL);
+    for (int i = 0; i < 4; i++) pthread_join(t[i], NULL);
+    printf("esperado 4000000, obtido %ld\n", contador);
+    return 0;
+}
+```
+
+Três execuções seguidas:
+
+```
+esperado 4000000, obtido 2609136
+esperado 4000000, obtido 2082342
+esperado 4000000, obtido 2082436
+```
+
+Errado, e **diferente a cada vez**. O motivo é que `contador++` parece uma operação, mas são três: **ler** o valor, **somar** 1 e **gravar** de volta. Se duas threads se cruzam no meio, uma soma se perde:
+
+```
+contador vale 5
+
+thread A:   lê 5 ........ soma: 6 .... grava 6
+thread B:        lê 5 ........ soma: 6 .... grava 6
+
+contador vale 6, e deveria valer 7
+```
+
+> 💡 **Condição de corrida (*race condition*):** o resultado depende de qual thread chega primeiro ([[Race Condition]]).
+
+O perigo é que às vezes o programa acerta por sorte. O `gcc` tem um detector, o **ThreadSanitizer**: compile com `gcc -g -fsanitize=thread teste.c -o teste -pthread` e rode. Ele apontou a linha exata do `contador++`:
+
+```
+SUMMARY: ThreadSanitizer: data race th_corrida.c:9 in conta
+```
+
+---
+
+# 🔒 5. A solução: `mutex`
+
+> 💡 ***Mutex*:** uma trava que só uma thread pode segurar por vez. As outras esperam ([[Mutexes]]).
+
+É a chave do banheiro: quem pega entra; os outros aguardam ela voltar.
+
+```c
+#include <stdio.h>
+#include <pthread.h>
+
+static long contador = 0;
+static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;   // ① a trava, aberta
+
+static void *conta(void *arg) {
+    (void)arg;
+    for (int i = 0; i < 1000000; i++) {
+        pthread_mutex_lock(&trava);           // ② fecha (ou espera a vez)
+        contador++;                           // ③ só uma thread por vez aqui
+        pthread_mutex_unlock(&trava);         // ④ abre para a próxima
     }
     return NULL;
 }
+
+int main(void) {
+    pthread_t t[4];
+    for (int i = 0; i < 4; i++) pthread_create(&t[i], NULL, conta, NULL);
+    for (int i = 0; i < 4; i++) pthread_join(t[i], NULL);
+    printf("esperado 4000000, obtido %ld\n", contador);
+    return 0;
+}
 ```
 
-Medido: `COM mutex: esperado 4000000, obtido 4000000` ✅. A mesma trava impede que as três etapas (ler/somar/escrever) de uma thread sejam intercaladas com as de outra.
+- **①** Cria a trava, aberta.
+- **②** Se estiver livre, a thread a fecha e segue. Se não, dorme até ela ser liberada.
+- **③** Este trecho protegido se chama **região crítica** ([[Regiões Críticas]]).
+- **④** Libera para a próxima.
 
-Regras de uso:
+```
+esperado 4000000, obtido 4000000
+```
 
-| Regra | Por quê |
-|---|---|
-| **Todo** acesso à variável compartilhada passa pela **mesma** trava | uma thread "esquecida" reabre a corrida |
-| **Sempre** soltar o que se pegou (inclusive em saídas antecipadas) | senão as outras esperam para sempre |
-| Manter a região crítica **pequena** | enquanto uma thread segura a trava, as outras ficam paradas |
-| **Não** travar o mesmo `mutex` duas vezes seguidas na mesma thread | ela espera por si mesma: trava para sempre |
+Regras:
 
-## O perigo do *deadlock*
+- **Todo** acesso à variável compartilhada usa a **mesma** trava. Uma thread que não trava reabre o problema.
+- Quem fecha, abre, inclusive antes de um `return` no meio da função.
+- Deixe dentro da trava só o necessário: enquanto uma thread a segura, as outras param.
 
-Com **duas travas**, pode acontecer um **impasse** (*deadlock*): a thread A segura a trava 1 e espera a 2; a thread B segura a 2 e espera a 1. Ninguém avança. A defesa mais simples é sempre pegar as travas **na mesma ordem** em todas as threads. Mais em [[Mutexes]] e [[Fundamentos de Concorrência]].
+## *Deadlock*: todas esperando para sempre
+
+Acontece com **duas** travas pegas em ordens diferentes:
+
+```
+thread A:  fecha a trava 1 ....... quer a trava 2 (está com B) → espera
+thread B:  fecha a trava 2 ....... quer a trava 1 (está com A) → espera
+```
+
+Nenhuma solta o que tem. A solução é todas pegarem as travas **sempre na mesma ordem**.
 
 ---
 
-# 📣 6. Variável de condição: esperar um evento
+# 📣 6. Esperar um aviso: variável de condição
 
-O `mutex` resolve "uma de cada vez". Mas e quando uma thread precisa **esperar até que algo aconteça** (por exemplo, "o dado chegou")? Ficar num laço verificando gasta o processador à toa ("espera ocupada": [[Exclusão mútua com espera ocupada]]). A **variável de condição** (*condition variable*) coloca a thread **para dormir** até alguém avisar ([[Dormir e Despertar]]).
+Às vezes uma thread precisa esperar **algo acontecer**, como um dado ficar pronto. Verificar sem parar num laço gastaria o processador à toa ([[Exclusão mútua com espera ocupada]]). A **variável de condição** faz a thread dormir até ser avisada ([[Dormir e Despertar]]).
 
-O padrão (produtor/consumidor), medido:
+São três peças: a **condição** de verdade (`pronto`), a **trava** que a protege e o **aviso** que acorda quem dorme.
 
 ```c
-static pthread_mutex_t m = PTHREAD_MUTEX_INITIALIZER;
-static pthread_cond_t  c = PTHREAD_COND_INITIALIZER;
-static int pronto = 0, dado = 0;
+#include <stdio.h>
+#include <unistd.h>
+#include <pthread.h>
 
-// PRODUTOR (thread): prepara o dado e avisa
-pthread_mutex_lock(&m);
-dado = 42; pronto = 1;
-pthread_cond_signal(&c);               // acorda quem espera
-pthread_mutex_unlock(&m);
+static pthread_mutex_t trava = PTHREAD_MUTEX_INITIALIZER;
+static pthread_cond_t  aviso = PTHREAD_COND_INITIALIZER;
+static int pronto = 0;                        // a condição de verdade
+static int dado = 0;
 
-// CONSUMIDOR (main): espera o aviso
-pthread_mutex_lock(&m);
-while (!pronto)                        // ① teste dentro de um while
-    pthread_cond_wait(&c, &m);         // ② dorme E solta a trava, atomicamente
-printf("recebeu %d\n", dado);          // ③ acordou: a trava é devolvida automaticamente
-pthread_mutex_unlock(&m);
+static void *produtor(void *arg) {
+    (void)arg;
+    sleep(1);                                 // finge que demorou
+    pthread_mutex_lock(&trava);
+    dado = 42;
+    pronto = 1;                               // ① muda a condição...
+    pthread_cond_signal(&aviso);              // ② ...e avisa quem dorme
+    pthread_mutex_unlock(&trava);
+    return NULL;
+}
+
+int main(void) {
+    pthread_t t;
+    pthread_create(&t, NULL, produtor, NULL);
+
+    pthread_mutex_lock(&trava);
+    while (!pronto) {                         // ③ enquanto não estiver pronto...
+        printf("esperando...\n");
+        pthread_cond_wait(&aviso, &trava);    // ④ ...dorme
+    }
+    printf("recebi %d\n", dado);
+    pthread_mutex_unlock(&trava);
+
+    pthread_join(t, NULL);
+    return 0;
+}
 ```
 
-Saída medida:
+- **①** e **②** O produtor muda a condição e avisa, com a trava fechada.
+- **③** O `main` só dorme se ainda não estiver pronto.
+- **④** `pthread_cond_wait` **solta a trava** e dorme, e assim o produtor consegue trabalhar. Ao acordar, **fecha a trava** de novo antes de seguir.
 
 ```
-[consumidor] esperando...
-[produtor] dado=42 pronto, avisando
-[consumidor] recebeu 42
+esperando...
+recebi 42
 ```
 
-O que cada parte faz:
-
-- `pthread_cond_wait(&c, &m)` faz **duas coisas de uma vez**: **solta** o `mutex` (para o produtor poder travar e trabalhar) e **põe a thread para dormir**. Ao acordar, **pega o `mutex` de volta** antes de retornar.
-- O **`while (!pronto)`** (e não um `if`) é obrigatório: uma thread pode **acordar sem ter sido avisada** (*spurious wakeup*) ou o evento pode ter sido consumido por outra thread. Reverificar a condição garante que o motivo da espera realmente passou.
-- A **condição real** é a variável `pronto`, protegida pelo `mutex`; a variável de condição é só o **mecanismo de aviso**.
+**Por que `while` e não `if`?** Porque a thread pode acordar **sem aviso** (o POSIX permite), ou outra pode ter pego o dado antes. O `while` confere de novo antes de continuar.
 
 ---
 
-# ⚖️ 7. Funções que não são seguras em threads
+# ⚠️ 7. Funções que não combinam com threads
 
-Algumas funções da biblioteca padrão guardam **estado interno** (uma variável estática) e, por isso, **não são seguras** quando chamadas ao mesmo tempo por várias threads:
+Algumas funções da biblioteca guardam dados internos numa variável única. Duas threads usando a mesma função se atrapalham:
 
-| Insegura | Alternativa segura | Por quê |
+| Evite | Use | Sintaxe |
 |---|---|---|
-| `strtok` | `strtok_r` | guarda a posição numa variável estática |
-| `rand` | `rand_r`, gerador por thread | estado global da sequência ([[stdlib e Utilitários em C]]) |
-| `localtime`, `asctime` | `localtime_r`, `asctime_r` | devolvem um buffer estático |
-| `strerror` | `strerror_r` | idem |
+| `strtok` | `strtok_r` | `char *p = strtok_r(texto, ",", &resto);` |
+| `rand` | `rand_r` | `int n = rand_r(&semente);` |
+| `localtime` | `localtime_r` | `localtime_r(&agora, &resultado);` |
 
-(`printf` e as demais funções de `stdio` **são** seguras por chamada, pois travam o próprio buffer por dentro, mas duas threads imprimindo podem **intercalar linhas**.) O `errno`, por sua vez, é **por thread**, então um erro em uma não contamina as outras ([[Tratamento de Erros em C]]).
+O `_r` vem de *reentrant*. A diferença é que **você** fornece a variável onde o dado fica guardado, uma para cada thread. O `printf` pode ser usado: ele tem uma trava interna, embora as linhas de threads diferentes possam sair em qualquer ordem.
 
 ---
 
@@ -287,45 +373,43 @@ Algumas funções da biblioteca padrão guardam **estado interno** (uma variáve
 
 | Erro | Efeito | Correção |
 |---|---|---|
-| Acessar variável compartilhada **sem trava** | contagem errada, resultado diferente a cada execução | `mutex` em **todos** os acessos; testar com `-fsanitize=thread` |
-| Não chamar `pthread_join` | o `main` termina e **mata** as threads | `join` em cada thread |
-| Passar `&i` de um laço como argumento | a thread lê um `i` que já mudou | array de argumentos separado |
-| Passar o endereço de uma **variável local** que sai de escopo | lixo / `Segmentation fault` | usar `malloc` ou uma variável que dure |
-| Esquecer o `unlock` (inclusive em `return` antecipado) | as outras threads travam para sempre | um único ponto de saída (como o `goto limpeza` de [[Tratamento de Erros em C]]) |
-| `lock` duas vezes no mesmo `mutex` pela mesma thread | trava a si própria | evitar chamadas aninhadas, ou `mutex` recursivo |
-| Duas travas em ordens diferentes | ***deadlock*** | sempre a mesma ordem |
-| `if (!pronto) cond_wait` | acorda sem condição verdadeira | `while` |
-| Tratar `pthread_*` como `-1`/`errno` | erro ignorado | eles devolvem **o próprio código de erro** (0 = ok) |
-| Usar `strtok`/`rand` em várias threads | resultados embaralhados | versões `_r` |
-| Esquecer `-pthread` | pode não ligar/portar | `gcc ... -pthread` |
-| Achar que "funcionou uma vez" prova correção | o bug aparece só às vezes | `-fsanitize=thread` e testes repetidos |
+| Esquecer o `pthread_join` | o `main` acaba e mata as threads | um `join` por thread |
+| Passar `&i` do laço | as threads leem valores trocados | um array, um item por thread |
+| Passar o endereço de uma local que já saiu de escopo | lixo ou `Segmentation fault` | variável que dure, ou `malloc` |
+| Mexer em variável compartilhada sem trava | resultado errado, às vezes | `mutex` em **todos** os acessos |
+| `return` sem dar `unlock` | as outras esperam para sempre | soltar a trava em todos os caminhos |
+| Travar duas vezes na mesma thread | ela espera por si mesma | uma vez só |
+| Duas travas em ordens diferentes | *deadlock* | sempre a mesma ordem |
+| `if` em volta do `cond_wait` | segue sem o dado estar pronto | `while` |
+| Conferir erro com `== -1` | o erro passa despercebido | `!= 0` |
 
 ---
 
 # ✅ Resumo do Conceito
 
-- ***Thread*** = linha de execução **dentro de um processo**; threads do mesmo processo **compartilham a memória** (globais, *heap*, descritores) mas cada uma tem a **sua pilha**; mais leves que processos, porém **sem isolamento**
-- **`pthread_create(&t, NULL, funcao, arg)`** (a função tem a forma `void *f(void *)`) e **`pthread_join(t, NULL)`** para esperar; retornam `0` ou **o código de erro** (não `-1`/`errno`); compile com **`-pthread`**
-- Passe **um** argumento (ponteiro) e garanta que o endereço **continue válido**; `_Thread_local` dá **uma cópia por thread** (medido: `tl` 10 e 20, `main` fica 0), e `errno` é por thread
-- **Condição de corrida:** `contador++` são 3 passos (ler, somar, escrever); 4 threads × 1 000 000 deram **1 960 025, 2 594 514 e 1 673 493** em vez de 4 000 000, resultado **diferente a cada execução**; o **ThreadSanitizer** (`-fsanitize=thread`) acusa o *data race*
-- **`mutex`** (`pthread_mutex_lock`/`unlock`) protege a **região crítica**: uma thread por vez; com ele o total foi **4 000 000** exato; soltar sempre, região pequena, mesma trava em **todos** os acessos; cuidado com ***deadlock*** (duas travas: mesma ordem)
-- **Variável de condição** (`pthread_cond_wait`/`signal`): dorme **soltando a trava** e acorda a pedido; sempre dentro de um **`while`** que reverifica a condição (*spurious wakeups*)
-- Funções com estado interno (`strtok`, `rand`, `localtime`) **não são seguras** em threads: use as versões `_r`
-- Se uma thread quebra (`Segmentation fault`), **o processo inteiro** cai
+- ***Thread*** = linha de execução dentro do processo; todas dividem globais, *heap* e arquivos, e cada uma tem as suas variáveis locais
+- **`pthread_create`** cria e **não espera**; **`pthread_join`** espera; retornam `0` ou o código do erro
+- A função da thread recebe **um** `void *`; para mais dados, passe uma struct, **uma por thread**
+- **Condição de corrida:** `contador++` são três passos, e as threads se cruzam no meio (deu 2 milhões em vez de 4)
+- **`-fsanitize=thread`** encontra esses erros
+- **`mutex`**: uma thread por vez na região crítica; a mesma trava em todos os acessos
+- ***Deadlock***: evite pegando as travas sempre na mesma ordem
+- **Variável de condição**: dorme soltando a trava e acorda com o aviso, sempre dentro de um `while`
+- Compile com **`-pthread`**
 
 ---
 
 # 🔗 Conexões com outras anotações
 
-- [[O Modelo Clássico de Thread]], [[Threads POSIX]] e [[Utilização de Threads]] — a teoria e o catálogo das chamadas `pthread_*`
+- [[O Modelo Clássico de Thread]], [[Threads POSIX]] e [[Utilização de Threads]] — a teoria
 - [[Implementando Threads em Kernel Space]] e [[Implementando Threads em User Space]] — como o sistema as implementa
-- [[Race Condition]], [[Regiões Críticas]], [[Mutexes]], [[Semáforos]], [[Monitores]] e [[Dormir e Despertar]] — a teoria de sincronização
+- [[Race Condition]], [[Regiões Críticas]], [[Mutexes]], [[Semáforos]] e [[Monitores]] — a teoria de sincronização
+- [[Dormir e Despertar]] e [[Exclusão mútua com espera ocupada]] — a ideia por trás da variável de condição
 - [[Fundamentos de Concorrência]] — a mesma discussão em outro contexto
-- [[Processos em C]] — a alternativa com memória **separada**
-- [[Stack vs Heap em C]] — a pilha própria × o *heap* compartilhado
-- [[Funções e Ponteiros em C]] — o ponteiro para função passado a `pthread_create`
-- [[Erros Clássicos de Memória em C]] — outros *sanitizers* e erros de memória
-- [[Tratamento de Erros em C]] — `errno` por thread e o padrão de limpeza
-- [[stdlib e Utilitários em C]] — `rand` e funções não seguras
-- [[Bibliotecas Estáticas e Dinâmicas em C]] — a *flag* `-pthread` e a ligação
-- [[Servidores Single Threaded, Multi Threaded e Orientado a eventos]] — onde as threads aparecem na prática
+- [[Processos em C]] — a alternativa com memória separada
+- [[Stack vs Heap em C]] — o que é de cada thread e o que é de todas
+- [[Funções e Ponteiros em C]] — passar uma função como argumento
+- [[Erros Clássicos de Memória em C]] — os outros *sanitizers*
+- [[Tratamento de Erros em C]] — `errno`, que é um por thread
+- [[stdlib e Utilitários em C]] — `rand`
+- [[Servidores Single Threaded, Multi Threaded e Orientado a eventos]] — threads na prática

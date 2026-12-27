@@ -9,529 +9,522 @@ source: "Linux man-pages (fork, exec, wait, waitpid, dup2, _exit); POSIX.1-2017;
 
 📚 **Referência:** páginas `man 2` do Linux (`fork`, `execve`, `waitpid`, `dup2`), POSIX.1-2017 e experimentos reais com `gcc` 13.3 em Linux x86-64 | Anterior: [[Chamadas de Sistema em C]] | Próxima: [[Threads em C (pthreads)]] | A teoria está em [[Processos]], [[O Modelo de Processos]] e [[Criação de Processos]]
 
-> 🧭 **Como ler esta nota:** em Unix, criar e rodar um programa novo são **duas operações separadas** que se encaixam: **`fork`** (cria uma **cópia** do processo atual) e **`exec`** (troca o programa que a cópia está rodando). A seção 1 define o que é um processo; a seção 2 explica o `fork` **passo a passo** (a parte que mais confunde, porque **uma chamada retorna duas vezes**); a seção 3, o `wait` e o **código de saída** (o que os números significam); a seção 4, os **zumbis**; a seção 5, o `exec`; e a seção 6 junta tudo no padrão que o **shell** usa para rodar qualquer comando. Todos os exemplos foram **compilados e executados**, e a saída mostrada é a medida.
+> 🧭 **Como ler esta nota:** são quatro peças. **`fork`** cria um processo (seção 2), **`exit`/`_exit`** o encerram (seção 3), **`wait`/`waitpid`** esperam por ele (seção 4) e **`exec`** troca o programa que ele roda (seção 5). A seção 6 junta tudo para fazer o `>` do shell. Cada exemplo é um programa completo: salve como `teste.c` e rode com `gcc -Wall teste.c -o teste && ./teste`.
 
 ---
 
 # 🧬 1. O que é um processo
 
-> 💡 **Processo:** um **programa em execução**: o código carregado na memória, mais os seus dados, a pilha, os arquivos abertos e o estado do processador ([[Processos]]). O **programa** é o arquivo no disco; o **processo** é ele **rodando**.
+> 💡 **Processo:** um **programa em execução**. O programa é o arquivo parado no disco; o processo é ele rodando, com memória, arquivos abertos e um número de identificação ([[Processos]]).
 
-Uma analogia: o **programa** é uma **receita** de bolo (um texto parado no papel). O **processo** é um **cozinheiro seguindo a receita agora**, com a sua bancada, os seus ingredientes e a página em que está. Dois cozinheiros podem seguir a mesma receita ao mesmo tempo e são **independentes**: o que um faz na sua bancada não muda a do outro.
+O programa é uma **receita** de bolo; o processo é um **cozinheiro seguindo a receita agora**. Dois cozinheiros podem seguir a mesma receita, cada um na sua bancada, sem interferir um no outro.
 
-Cada processo tem:
-
-| Item | O que é | Em C |
+| Cada processo tem | O que é | Em C |
 |---|---|---|
-| **PID** | número que o identifica | `getpid()` |
-| **PPID** | PID do **pai** (quem o criou) | `getppid()` |
-| **Memória própria** | ninguém mais enxerga as suas variáveis | [[Espaços de Endereçamento]] |
-| **Descritores abertos** | arquivos, *pipes*, o terminal | [[Chamadas de Sistema em C]] |
-| **Código de saída** | número que informa ao pai como terminou | `exit(n)` |
+| **PID** | o número que o identifica | `getpid()` |
+| **PPID** | o PID do **pai**, quem o criou | `getppid()` |
+| **Memória própria** | nenhum outro processo enxerga as suas variáveis | [[Espaços de Endereçamento]] |
+| **Descritores** | os arquivos que abriu | [[Chamadas de Sistema em C]] |
 
-Os processos formam uma **árvore**: o pai cria o filho, que pode criar netos ([[Hierarquia de Processos]]). A raiz é o processo de PID 1 ([[Processo raiz (PID 1)]]). Quando você digita `ls` no shell, o shell **cria um processo filho** para rodar o `ls`.
+Todo processo é criado por outro, o que forma uma árvore ([[Hierarquia de Processos]]). Quando você digita `ls`, o shell cria um processo **filho** para rodá-lo.
+
+## As funções desta nota
+
+| Função | O que faz | Sintaxe | Retorna |
+|---|---|---|---|
+| **`fork`** | cria um processo filho | `pid_t pid = fork();` | PID do filho (no pai), `0` (no filho), `-1` (erro) |
+| **`_exit`** | encerra na hora | `_exit(0);` | não retorna |
+| **`exit`** | faz a limpeza e encerra | `exit(0);` | não retorna |
+| **`wait`** | espera **um** filho qualquer | `wait(&st);` | PID do filho que terminou, ou `-1` |
+| **`waitpid`** | espera um filho **específico** | `waitpid(pid, &st, 0);` | PID do filho, ou `-1` |
+| **`exec...`** | troca o programa do processo | `execlp("ls", "ls", (char *)NULL);` | só retorna se falhar: `-1` |
+
+`fork`, `_exit` e `exec` vêm de `<unistd.h>`; `exit`, de `<stdlib.h>`; `wait` e `waitpid`, de `<sys/wait.h>`. `pid_t` é um tipo inteiro para guardar PIDs.
 
 ---
 
-# 🍴 2. `fork`: clonar o processo
+# 🍴 2. `fork`: criar um processo
 
-```c
-#include <unistd.h>
-pid_t fork(void);
-```
+> 💡 **`fork`:** cria um processo novo que é uma **cópia** do atual. Os dois continuam **do mesmo ponto**, a linha logo depois do `fork`.
 
-> 💡 **`fork`:** cria um **novo processo, uma cópia quase exata** do processo que chamou. A cópia recebe o código, as variáveis (com os **valores atuais**), os descritores abertos e **continua a execução do mesmo ponto**, logo depois do `fork`.
+É como fotocopiar um leitor com o livro aberto: passam a existir dois leitores, ambos com o dedo na mesma linha, e cada um segue sozinho dali.
 
-## 2.1 A ideia: duas pessoas lendo o mesmo livro, cada uma com o seu marcador
+## 2.1 Uma chamada, dois retornos
 
-Imagine um livro (o código do programa) e **um leitor** com o dedo na linha que está executando. Quando o `fork` roda, o sistema **fotocopia o leitor inteiro**, com as suas anotações (as variáveis) e a linha em que parou. Agora há **dois leitores**, ambos com o dedo **na mesma linha** (a que vem logo depois do `fork`). A partir dali cada um segue o seu caminho, **sem enxergar** o que o outro anota.
+Como passam a existir dois processos, o `fork` retorna **em cada um deles**, com valores diferentes. É esse valor que diz a cada processo quem ele é:
 
-```
-          antes do fork                         depois do fork
-
-        ┌──────────────┐                  ┌──────────────┐   ┌──────────────┐
-        │  UM processo │                  │     PAI      │   │    FILHO     │
-        │  linha: fork │      ──fork──►   │ linha: depois│   │ linha: depois│
-        │  x = 5       │                  │ x = 5        │   │ x = 5 (cópia)│
-        └──────────────┘                  └──────────────┘   └──────────────┘
-```
-
-## 2.2 A parte estranha: uma chamada, **dois retornos**
-
-Antes do `fork`, existe **um** processo. Depois, existem **dois**, e **cada um** recebe o seu próprio retorno do `fork`. Se fossem iguais, os dois fariam exatamente a mesma coisa. Por isso o valor devolvido é **diferente**, e é ele que permite separar os caminhos:
-
-| Quem recebe                 | Valor de `fork()`             | Por quê                                                                             |
-| --------------------------- | ----------------------------- | ----------------------------------------------------------------------------------- |
-| **o pai** (o original)      | o **PID do filho** (positivo) | o pai precisa desse número para depois esperar **aquele** filho com `waitpid`       |
-| **o filho** (a cópia)       | **`0`**                       | o filho já sabe quem é o pai (`getppid()`); o `0` só serve para dizer "sou o filho" |
-| (em caso de erro, só o pai) | **`-1`**                      | sem memória ou limite de processos atingido; **nenhum** filho foi criado            |
-
-```
-                      pid = fork();
-                           │
-            ┌──────────────┴───────────────┐
-        PAI (pid = 4321)               FILHO (pid = 0)
-        continua a partir daqui        continua a partir daqui
-```
-
-Note que `0` **não é um PID válido de processo comum**, por isso não confunde com o PID de ninguém. O idioma que você verá o tempo todo em C:
-
-```c
-pid_t pid = fork();
-if (pid < 0)       { /* erro: não existe filho */ }
-else if (pid == 0) { /* este bloco roda SÓ no FILHO */ }
-else               { /* este bloco roda SÓ no PAI  (pid = PID do filho) */ }
-```
-
-## 2.3 Acompanhando um exemplo, linha por linha
+| Quem | Recebe | Para quê |
+|---|---|---|
+| **pai** | o PID do filho (positivo) | saber quem esperar depois |
+| **filho** | `0` | saber que é o filho |
+| **pai**, se deu erro | `-1` | nenhum filho foi criado |
 
 ```c
 #include <stdio.h>
 #include <unistd.h>
 #include <sys/wait.h>
 
-int global = 10;                                   // variável global
 int main(void) {
-    int local = 1;                                 // variável local
-    pid_t pid = fork();                            // ① a partir daqui há DOIS processos
-    if (pid < 0) { perror("fork"); return 1; }     // ② erro: não criou
-    if (pid == 0) {                                // ③ este bloco só roda no FILHO
-        global += 100; local += 100;               //    o filho altera as DELE
-        printf("[filho] global=%d local=%d\n", global, local);
-        _exit(7);                                  //    termina com código 7
+    pid_t pid = fork();                                  // ① daqui em diante são dois
+
+    if (pid == -1) { perror("fork"); return 1; }         // ② não criou
+
+    if (pid == 0) {                                      // ③ só o FILHO entra aqui
+        printf("[filho] pid=%d, meu pai=%d\n", getpid(), getppid());
+        fflush(stdout);
+        _exit(0);
     }
-    int status; waitpid(pid, &status, 0);          // ④ o PAI espera o filho acabar
-    printf("[pai]   global=%d local=%d\n", global, local);
-    if (WIFEXITED(status))
-        printf("[pai]   filho terminou normal, codigo=%d\n", WEXITSTATUS(status));
+
+    waitpid(pid, NULL, 0);                               // ④ só o PAI chega aqui
+    printf("[pai]   pid=%d, meu filho=%d\n", getpid(), pid);
     return 0;
 }
 ```
 
-Saída medida:
+- **①** Antes desta linha há um processo; depois dela, dois, e cada um tem o seu `pid`.
+- **②** `-1` indica erro, por exemplo quando o limite de processos foi atingido.
+- **③** No filho `pid` vale `0`, então só ele entra no `if`. O `_exit(0)` o encerra ali.
+- **④** No pai `pid` não é `0`, então ele pula o `if` e espera o filho terminar.
 
 ```
-[filho] global=110 local=101
-[pai]   global=10 local=1        ← o pai NÃO viu as mudanças do filho
-[pai]   filho terminou normal, codigo=7
+[filho] pid=15644, meu pai=15643
+[pai]   pid=15643, meu filho=15644
 ```
 
-**O que cada processo executa**, em ordem:
-
-| Passo | Linha                  | PAI                                                           | FILHO                                    |
-| ----- | ---------------------- | ------------------------------------------------------------- | ---------------------------------------- |
-| 1     | `int local = 1;`       | executa (só existe o pai ainda)                               | ainda não existe                         |
-| 2     | `pid = fork();`        | executa e **recebe o PID do filho** (ex.: 4322)               | **nasce aqui** e recebe `0`              |
-| 3     | `if (pid < 0)`         | falso, segue                                                  | falso, segue                             |
-| 4     | `if (pid == 0)`        | **falso**, pula o bloco                                       | **verdadeiro**, entra no bloco           |
-| 5     | `global += 100; ...`   | não executa                                                   | soma 100 nas **suas cópias** (110 e 101) |
-| 6     | `printf("[filho]...")` | não executa                                                   | imprime `110` e `101`                    |
-| 7     | `_exit(7)`             | não executa                                                   | **termina** com código 7                 |
-| 8     | `waitpid(pid, ...)`    | **bloqueia** até o filho terminar, e então recolhe o código 7 | já terminou                              |
-| 9     | `printf("[pai]...")`   | imprime `10` e `1`: **as suas** variáveis, intactas           | não existe mais                          |
-
-Este é o ponto mais importante do `fork`: **a memória é separada**. O filho recebeu uma **cópia** das variáveis; mudar `global` e `local` no filho **não afeta** o pai. (Por baixo, o kernel só copia as páginas quando alguém **escreve** nelas, a técnica *copy-on-write*, então o `fork` é barato: [[Memória Virtual]].)
-
-**Por que o filho termina com `_exit(7)`?** Para o filho **não continuar** executando o resto do `main` (o `waitpid` e o `printf` do pai). Sem isso ele seguiria adiante e faria o trabalho do pai também.
-
-## 2.4 O que o filho herda e o que é diferente
-
-| Item | No filho |
-|---|---|
-| **PID** | **novo** (cada processo tem o seu) |
-| **PPID** | o PID do pai |
-| **Variáveis, pilha, *heap*** | **cópia** (independente; mudar não afeta o outro) |
-| **Código** | o mesmo programa, na mesma linha |
-| **Descritores abertos** | **herdados**, e apontam para o **mesmo arquivo aberto** (veja abaixo) |
-| **Buffer da `stdio`** | **copiado** com o texto pendente (seção 2.7) |
-
-**Descritores compartilham a posição.** Um teste: o pai abre um arquivo e faz `fork`; o filho escreve `FILHO`, e depois o pai escreve `PAI`, **no mesmo descritor**:
+## 2.2 A memória é copiada, não compartilhada
 
 ```c
-int fd = open("c.txt", O_WRONLY | O_CREAT | O_TRUNC, 0644);
-pid_t pid = fork();
-if (pid == 0) { write(fd, "FILHO\n", 6); _exit(0); }   // filho escreve
-waitpid(pid, NULL, 0);                                  // pai espera
-write(fd, "PAI\n", 4);                                  // pai escreve
-```
-
-O arquivo ficou:
-
-```
-FILHO
-PAI
-```
-
-O `PAI` **não sobrescreveu** o `FILHO`. Isso porque pai e filho compartilham **o mesmo cursor** do arquivo ([[Chamadas de Sistema em C]]: posição atual): o filho avançou 6 bytes, e o pai continuou dali. Já as **variáveis** do programa são copiadas; o **arquivo aberto** é compartilhado.
-
-## 2.5 Contando processos: dois `fork` seguidos dão quatro
-
-Cada `fork` **dobra** o número de processos, porque **todos** os que existem naquele ponto o executam. Teste:
-
-```c
-printf("[inicio] pid=%d\n", getpid()); fflush(stdout);
-fork();
-fork();
-printf("[depois dos 2 forks] pid=%d ppid=%d\n", getpid(), getppid());
-```
-
-Saída medida (4 linhas "depois"):
-
-```
-[inicio] pid=20256
-[depois dos 2 forks] pid=20256 ppid=20218     ← o original
-[depois dos 2 forks] pid=20258 ppid=20256     ← filho do original (2º fork)
-[depois dos 2 forks] pid=20257 ppid=20256     ← filho do original (1º fork)
-[depois dos 2 forks] pid=20259 ppid=20257     ← neto: filho do 20257 (2º fork dele)
-```
-
-```
-        20256 (original)
-        ├── 20257  (criado pelo 1º fork)
-        │     └── 20259  (criado pelo 2º fork, executado pelo 20257)
-        └── 20258  (criado pelo 2º fork, executado pelo 20256)
-```
-
-Raciocínio: após o **1º** `fork` há 2 processos (20256 e 20257). **Ambos** executam o **2º** `fork`, então cada um cria mais um: 4 no total. Regra: *n* `fork` sem condição → **2ⁿ** processos. Por isso um `fork` dentro de um laço, **sem** `_exit` no filho, cria uma explosão de processos (*fork bomb*).
-
-O jeito **certo** de criar vários filhos é o filho **terminar** (ou virar outro programa) para não executar o laço:
-
-```c
-printf("[pai] meu pid=%d\n", getpid()); fflush(stdout);
-for (int i = 1; i <= 3; i++) {
-    pid_t pid = fork();
-    if (pid == 0) {                                  // FILHO
-        printf("  [filho %d] pid=%d ppid=%d\n", i, getpid(), getppid());
-        fflush(stdout);
-        _exit(i);                                    // sai com o código i: NÃO volta ao laço
-    }
-    printf("[pai] criei o filho %d, pid=%d\n", i, pid); fflush(stdout);
-}
-```
-
-Como funciona: só o **pai** completa as 3 voltas, porque cada filho dá `_exit` na primeira passagem. O resultado são exatamente 3 filhos (e não 2³). A saída medida:
-
-```
-[pai] meu pid=20282
-[pai] criei o filho 1, pid=20284
-  [filho 1] pid=20284 ppid=20282
-[pai] criei o filho 2, pid=20285
-[pai] criei o filho 3, pid=20286
-  [filho 3] pid=20286 ppid=20282
-  [filho 2] pid=20285 ppid=20282
-```
-
-Repare: os três filhos têm o **mesmo `ppid`** (20282, o pai), e o filho 3 imprimiu **antes** do filho 2. Isso leva à próxima seção.
-
-## 2.6 Quem executa primeiro?
-
-**Não há garantia.** Depois do `fork`, pai e filhos concorrem pelo processador, e a ordem em que escrevem na tela **pode variar** de uma execução para outra (no teste acima o filho 3 passou na frente do 2). Se a ordem importa, **sincronize** com `wait` (seção 3).
-
-## 2.7 Armadilha: o buffer do `printf` é copiado junto
-
-O filho herda **inclusive o buffer da `stdio`** ([[Entrada e Saída (stdio) em C]]). Se houver texto **pendente** (ainda não enviado à tela) no momento do `fork`, **cada processo o imprime**:
-
-```c
-printf("sem newline e sem flush");     // fica no buffer, nada saiu ainda
-pid_t pid = fork();
-if (pid == 0) { printf(" [filho]\n"); return 0; }
-wait(NULL); printf(" [pai]\n");
-```
-
-Saída medida (tanto no terminal quanto com `| cat`):
-
-```
-sem newline e sem flush [filho]
-sem newline e sem flush [pai]          ← o texto pendente saiu DUAS vezes
-```
-
-Um detalhe que **me pegou nos testes** desta própria nota: com a saída indo para um *pipe* ou arquivo, o `stdout` é *totalmente bufferizado*, e **até linhas terminadas em `\n` ficam pendentes**. No exemplo do laço (seção 2.5), sem `fflush`, a linha `[pai] criei o filho 1` saiu **repetida** a cada filho novo, porque cada `fork` copiou o buffer com ela. No terminal isso quase não aparece, porque lá o `stdout` é descarregado a cada `\n`.
-
-Receita: **`fflush(stdout)` antes do `fork`**. E, no filho, termine com **`_exit`** em vez de `exit` quando ele não deve descarregar buffers herdados (o `exit` roda os `atexit` e descarrega a `stdio`; o `_exit` encerra direto: [[stdlib e Utilitários em C]]).
-
-## 2.8 Como o filho deve terminar (e o que acontece se esquecer)
-
-O filho precisa **sair do caminho do pai** de alguma forma. As opções:
-
-| Forma | O que acontece |
-|---|---|
-| **`_exit(n)`** | encerra o processo na hora, com código `n` (seção 2.9) |
-| **`exit(n)`** | faz uma "faxina" e depois encerra com código `n` (seção 2.9) |
-| **`return n`** no `main` | equivale a `exit(n)` |
-| **`exec`** | o filho **vira outro programa**, que terminará por conta própria (seção 5) |
-| ser **morto por um sinal** | `abort()`, `kill`, erro de memória (seção 3.3) |
-
-**Se o filho esquecer, ele não fica rodando para sempre.** Ele simplesmente **cai para fora do `if`** e **continua executando o código que vinha depois**, que era pensado para o pai. Só termina quando chega ao fim do `main` (aí o `return` o encerra como a qualquer processo). Teste, **sem** `_exit` no filho:
-
-```c
-pid_t pid = fork();
-if (pid == 0) {
-    printf("[filho %d] trabalho do filho\n", getpid());
-    /* esqueci o _exit: o filho CAI para fora do if */
-}
-printf("[%d] codigo que era so do pai\n", getpid());
-if (pid > 0) wait(NULL);
-```
-
-Saída medida:
-
-```
-[filho 12397] trabalho do filho
-[12397] codigo que era so do pai       ← o FILHO executou a parte do pai
-[12396] codigo que era so do pai
-```
-
-O problema, então, é o **trabalho duplicado** (e, num laço de `fork`, a multiplicação de processos da seção 2.5), não um processo que nunca para. Por isso a regra não é "todo filho precisa chamar `exit`", e sim: **o filho precisa terminar ou virar outro programa antes de alcançar código que é só do pai**.
-
-## 2.9 `exit` × `_exit`: qual a diferença?
-
-Os dois encerram o processo e aceitam o código de saída. A diferença é **o que fazem antes de encerrar**:
-
-| | `exit(n)` (`<stdlib.h>`) | `_exit(n)` (`<unistd.h>`) |
-|---|---|---|
-| Chama as funções registradas com `atexit` | **sim** | não |
-| **Descarrega e fecha** os arquivos da `stdio` (`printf` pendente, `FILE *`) | **sim** | **não** |
-| Apaga arquivos criados com `tmpfile` | sim | não |
-| Encerra o processo | sim (chamando `_exit` no fim) | **sim, direto**, é a chamada de sistema |
-
-Em palavras: o **`exit` faz a faxina** da biblioteca C e só então chama o `_exit`. O **`_exit` vai direto ao kernel**, sem faxina.
-
-Num processo comum, você quer a faxina (por isso `return` no `main` e `exit` fazem isso). **No filho de um `fork`, a faxina costuma ser indesejada**, porque o filho tem **cópias** do buffer e dos `atexit` do pai. Teste: o pai registra uma função com `atexit` e deixa texto pendente no buffer antes do `fork`; o filho termina com `_exit` num caso e com `exit` no outro.
-
-```c
-static void limpeza(void) { printf("[atexit] rodei no pid %d\n", getpid()); }
-...
-atexit(limpeza);                                          // registrada ANTES do fork
-printf("texto pendente no buffer (pid pai=%d)", getpid()); // sem \n: fica no buffer
-pid_t pid = fork();
-if (pid == 0) { if (usa_exit) exit(0); else _exit(0); }
-waitpid(pid, NULL, 0);
-printf("\n[pai] fim\n");
-```
-
-Saída medida (para um *pipe*):
-
-```
-── filho com _exit ──────────────────────────────────────
-texto pendente no buffer (pid pai=12380)
-[pai] fim
-[atexit] rodei no pid 12380                  ← a limpeza rodou UMA vez, no pai
-
-── filho com exit ───────────────────────────────────────
-texto pendente no buffer (pid pai=12383)[atexit] rodei no pid 12385   ← o FILHO descarregou a cópia do buffer
-texto pendente no buffer (pid pai=12383)                              ← e o pai descarregou a dele: texto DUPLICADO
-[pai] fim
-[atexit] rodei no pid 12383
-```
-
-Com `exit` no filho, o texto pendente saiu **duas vezes** e a função do `atexit` rodou **também no filho** (pid 12385). Com `_exit`, nada disso aconteceu.
-
-**Regra prática:**
-
-- **Filho de `fork`** que não vai fazer `exec`: termine com **`_exit`** (se o filho imprimiu algo que quer garantir, faça `fflush(stdout)` antes).
-- **Filho cujo `exec` falhou:** `_exit(127)`.
-- **Processo normal** (o programa principal): `return` ou `exit`, que fazem a faxina correta.
-
----
-
-# ⏳ 3. `wait`, `waitpid` e o código de saída
-
-```c
+#include <stdio.h>
+#include <unistd.h>
 #include <sys/wait.h>
-pid_t wait(int *status);                           // espera UM filho terminar (qualquer um)
-pid_t waitpid(pid_t pid, int *status, int opcoes); // espera um filho específico
-```
 
-O pai chama uma delas por **dois motivos**:
+int main(void) {
+    int x = 1;
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
 
-1. **Esperar** o filho terminar (a chamada **bloqueia**, ou seja, o pai fica parado até lá).
-2. **Recolher** o estado de saída do filho. Sem isso, o filho fica como zumbi (seção 4).
-
-Os argumentos de `waitpid(pid, &status, 0)`:
-
-| Argumento | Significa                                                                                          |
-| --------- | -------------------------------------------------------------------------------------------------- |
-| `pid`     | qual filho esperar (um PID específico; `-1` = qualquer filho)                                      |
-| `&status` | **endereço** de um `int` onde o kernel grava como o filho terminou (`NULL` se você não quer saber) |
-| `opcoes`  | `0` = esperar até terminar (`WNOHANG` = não esperar, só consultar)                                 |
-
-O retorno é o **PID do filho recolhido**, ou `-1` se deu erro (por exemplo, não há filhos).
-
-## 3.1 `wait` × `waitpid`: nenhum dos dois espera "todos"
-
-| Chamada | Espera por | Volta quando |
-|---|---|---|
-| `wait(&st)` | **qualquer** filho | o **primeiro** filho terminar |
-| `waitpid(pid, &st, 0)` | o filho **`pid`** | **aquele** filho terminar |
-| `waitpid(-1, &st, 0)` | qualquer filho | igual ao `wait` |
-
-Cada chamada **recolhe um único filho**. O `wait` **não** espera todos terminarem: volta assim que **o primeiro** termina. Teste: o pai cria um filho **lento** (dorme 2 s, sai com código 2) e um **rápido** (dorme 1 s, sai com código 1) e chama `wait` **sem laço**, três vezes seguidas:
-
-```
-criei lento=12393 rapido=12394
-wait #1 voltou: pid=12394 codigo=1  (lento? nao)     ← voltou com o RÁPIDO, depois de ~1 s
-wait #2 voltou: pid=12393 codigo=2                   ← voltou com o LENTO, depois de ~2 s
-wait #3 voltou: -1                                   ← não restam filhos
-```
-
-Consequências:
-
-- Com **um filho**, **uma** chamada basta: `wait(NULL);` (como no exemplo da seção 2.7). Não precisa de laço.
-- Com **N filhos**, são necessárias **N chamadas**. O laço `while (wait(&st) > 0)` é só a forma mais comum de fazer isso quando você não sabe quantos restam, mas **não é obrigatório**: um `for` de N voltas funciona, e `waitpid` do PID de cada filho (guardados num array) também.
-- Use **`waitpid(pid, ...)`** quando precisa do resultado de **um filho em particular**; use **`wait`** quando qualquer um serve (ou quando só há um).
-
-## 3.2 O `status` é um número codificado
-
-O `status` **não é** simplesmente o código de saída. É um número em que **vários dados estão empacotados em bits** ([[Operações com Bits em C]]). Medi dois casos:
-
-```c
-pid = fork(); if (pid == 0) _exit(7);   waitpid(pid, &st, 0);   // st = 1792  (0x0700)
-pid = fork(); if (pid == 0) abort();    waitpid(pid, &st, 0);   // st = 6     (0x0006)
-```
-
-```
-terminou com exit(7):          0x0700     bits 8–15 = 0x07  → código de saída 7
-                                          bits 0–6  = 0     → nenhum sinal
-morto pelo sinal 6 (abort):    0x0006     bits 0–6  = 6     → número do sinal
-                                          bits 8–15 = 0     → (não há código de saída)
-```
-
-Por isso você **não lê o `status` direto**. Usa **macros** que extraem cada parte:
-
-| Macro | Pergunta | Devolve |
-|---|---|---|
-| `WIFEXITED(st)` | o processo terminou **por conta própria** (`exit`, `_exit`, `return`)? | verdadeiro/falso |
-| `WEXITSTATUS(st)` | qual foi o **código de saída**? (só vale se `WIFEXITED` for verdadeiro) | o código, de 0 a 255 |
-| `WIFSIGNALED(st)` | o processo foi **morto por um sinal**? | verdadeiro/falso |
-| `WTERMSIG(st)` | qual foi o **sinal**? (só vale se `WIFSIGNALED` for verdadeiro) | o número do sinal |
-
-## 3.3 Duas formas de terminar: código de saída × sinal
-
-Aqui está a pergunta que realmente importa, e a sua leitura está certa: **primeiro** descobre-se **como** o processo terminou, e **só depois** se olha o número, que tem **significado diferente** em cada caso.
-
-| Como terminou | Quem decidiu o número | Macros | Exemplo |
-|---|---|---|---|
-| **Por conta própria** (`exit`, `_exit`, `return`) | **o programador**: o código que ele escolheu | `WIFEXITED` → `WEXITSTATUS` | `_exit(6)` → código **6** |
-| **Morto por um sinal** (`abort()`, `kill`, erro de memória) | **o sistema**: o número do sinal | `WIFSIGNALED` → `WTERMSIG` | `abort()` → sinal **6** (`SIGABRT`) |
-
-Medido, com o mesmo número 6 nos dois casos e outros finais:
-
-```
-_exit(6)       bruto=0x0600  saiu normal, codigo=6
-abort()        bruto=0x0006  morto por sinal 6
-*NULL = 1      bruto=0x000b  morto por sinal 11          (SIGSEGV: acesso inválido à memória)
-```
-
-O **`6` do `_exit(6)` e o `6` do `abort()` não têm nada a ver um com o outro**: um é um código escolhido por quem escreveu o filho; o outro é o número do sinal `SIGABRT`, escolhido pelo sistema. Estão em campos diferentes do `status` (`0x0600` × `0x0006`), e é por isso que o pai **precisa testar `WIFEXITED`/`WIFSIGNALED` antes** de ler o número. Já os `1` que aparecem em tabelas anteriores (como `WIFSIGNALED = 1`) são **verdadeiro**, e não um código. Sinais em detalhe: [[Sinais em C]].
-
-## 3.4 Que número usar no código de saída?
-
-Para o **código de saída**, o sistema só garante duas coisas: ele é um número de **0 a 255** e o pai o recebe. O **significado** é uma **convenção**.
-
-- Só cabem **8 bits**: valores fora da faixa são cortados. Medido: `_exit(300)` virou **44** (300 − 256) e `_exit(-1)` virou **255**.
-- A convenção universal: **`0` = sucesso** e **diferente de zero = falha** (é o que `if`/`&&` do shell usam).
-- A linguagem C padroniza **só duas constantes**, em `<stdlib.h>`: **`EXIT_SUCCESS`** (valor `0`) e **`EXIT_FAILURE`** (valor `1`, medido).
-- **Além disso, o significado é seu.** Se o seu programa precisa distinguir tipos de falha, você **define os seus códigos e os documenta**. É o mesmo princípio dos códigos de erro de [[Tratamento de Erros em C]].
-
-Um exemplo completo e testado, em que o filho avisa **por que** falhou e o pai reage de acordo:
-
-```c
-enum { OK = 0, ERRO_USO = 2, ERRO_ARQUIVO = 3, ERRO_REDE = 4 };   // os NOSSOS códigos
-
-pid_t pid = fork();
-if (pid == 0) {
-    FILE *f = fopen("nao_existe.txt", "r");
-    if (!f) _exit(ERRO_ARQUIVO);              // o filho informa o MOTIVO da falha
-    fclose(f);
-    _exit(OK);
-}
-int st; waitpid(pid, &st, 0);
-if (WIFEXITED(st)) {                          // terminou por conta própria: olha o código
-    switch (WEXITSTATUS(st)) {
-        case OK:           printf("[pai] filho terminou bem\n"); break;
-        case ERRO_ARQUIVO: printf("[pai] filho nao achou o arquivo\n"); break;
-        default:           printf("[pai] filho falhou com codigo %d\n", WEXITSTATUS(st));
+    if (pid == 0) {
+        x = 100;                                  // muda a cópia DELE
+        printf("[filho] x=%d\n", x);
+        fflush(stdout);
+        _exit(0);
     }
-} else if (WIFSIGNALED(st)) {                 // foi morto: olha o sinal
-    printf("[pai] filho foi MORTO pelo sinal %d\n", WTERMSIG(st));
+
+    waitpid(pid, NULL, 0);
+    printf("[pai]   x=%d\n", x);                  // a do pai não mudou
+    return 0;
 }
 ```
 
-Passo a passo: o filho tenta abrir um arquivo inexistente; como falhou, sai com `ERRO_ARQUIVO` (3); o pai testa **primeiro** `WIFEXITED` (terminou por conta própria) e então usa um `switch` sobre o código. Saída medida: `[pai] filho nao achou o arquivo`.
+```
+[filho] x=100
+[pai]   x=1
+```
 
-**Convenções que já existem** (úteis para o seu programa conversar com o resto do sistema):
+O filho mudou o `x` **dele**. Se os dois precisam trocar dados, usam um *pipe* ([[Pipes e Sockets em C]]).
 
-| Código | Significado | Origem |
-|---|---|---|
-| `0` | sucesso | universal |
-| `1` | falha genérica (o `grep` usa `1` para "não encontrou": medido) | `EXIT_FAILURE` |
-| `64` a `78` | erros comuns de ferramentas (`EX_USAGE` = 64, `EX_DATAERR` = 65, `EX_NOINPUT` = 66, `EX_UNAVAILABLE` = 69...) | cabeçalho `<sysexits.h>` (existe no ambiente de teste) |
-| `127` | comando **não encontrado** (medido) | convenção do shell |
-| `128 + n` | o processo foi **morto pelo sinal `n`** (medido: `kill -9` → `137`) | convenção do **shell** para a variável `$?` |
+Copiar tudo seria lento, então o kernel só copia de verdade os pedaços que alguém **altera**. Essa técnica se chama *copy-on-write* ([[Memória Virtual]]).
 
-O último item vale para o **shell**, que precisa caber tudo num único número (`$?`). No seu programa em C, com `waitpid`, você enxerga a diferença **direto** (`WIFEXITED` × `WIFSIGNALED`) e não precisa dessa conversão.
+## 2.3 Arquivos abertos são compartilhados
 
-## 3.5 Esperar todos os filhos
-
-`wait` **sem filhos restantes** devolve `-1` (`errno = ECHILD`). Isso permite o laço que recolhe **um filho por volta** até acabarem:
+A exceção é o arquivo já aberto: pai e filho usam o **mesmo**, com a mesma posição de leitura e escrita.
 
 ```c
-int st, n = 0;
-while (wait(&st) > 0) {                 // > 0: recolheu um filho; -1: não sobrou nenhum
-    n++;
-    printf("[pai] recolhi um filho, codigo=%d (status bruto=%d)\n", WEXITSTATUS(st), st);
+#include <stdio.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+int main(void) {
+    int fd = open("log.txt", O_WRONLY | O_CREAT | O_TRUNC, 0644);
+    if (fd == -1) { perror("open"); return 1; }
+
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
+
+    if (pid == 0) {
+        write(fd, "FILHO\n", 6);
+        _exit(0);
+    }
+
+    waitpid(pid, NULL, 0);
+    write(fd, "PAI\n", 4);                        // continua de onde o filho parou
+    close(fd);
+    return 0;
 }
-printf("[pai] recolhidos: %d\n", n);
 ```
 
-Aplicado aos 3 filhos da seção 2.5 (que saíam com `_exit(1)`, `_exit(2)`, `_exit(3)`), a saída medida foi:
+O `log.txt` ficou com as duas linhas: `FILHO` e depois `PAI`. O pai **não escreveu por cima**, porque a posição já tinha avançado com a escrita do filho.
+
+## 2.4 Dois `fork` criam quatro processos
+
+O segundo `fork` é executado pelos **dois** processos que já existem:
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+int main(void) {
+    fork();
+    fork();
+    printf("oi do processo %d\n", getpid());
+    while (wait(NULL) > 0) { }                    // espera os próprios filhos
+    return 0;
+}
+```
 
 ```
-[pai] recolhi um filho, codigo=1 (status bruto=256)
-[pai] recolhi um filho, codigo=2 (status bruto=512)
-[pai] recolhi um filho, codigo=3 (status bruto=768)
-[pai] recolhidos: 3
+oi do processo 15651
+oi do processo 15652
+oi do processo 15650
+oi do processo 15649
 ```
 
-O `status bruto` confirma a codificação: o código 1 virou `256` (`0x100`), o 2 virou `512` (`0x200`) e o 3 virou `768` (`0x300`), ou seja, o código deslocado 8 bits à esquerda. Na quarta volta o `wait` devolveu `-1` e o laço terminou.
+Cada `fork` **dobra** a quantidade. Repare também que a ordem não é previsível: quem decide quem roda primeiro é o sistema.
+
+## 2.5 Criar vários filhos num laço
+
+Para ter **exatamente** 3 filhos, cada um precisa sair antes de voltar ao laço. Senão ele também faria `fork`:
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+int main(void) {
+    for (int i = 1; i <= 3; i++) {
+        pid_t pid = fork();
+        if (pid == -1) { perror("fork"); return 1; }
+        if (pid == 0) {
+            printf("[filho %d] trabalhando\n", i);
+            fflush(stdout);
+            _exit(i);                             // sai: NÃO volta para o laço
+        }
+    }
+
+    int st;
+    pid_t quem;
+    while ((quem = wait(&st)) > 0)                // recolhe um filho por volta
+        printf("[pai] um filho saiu com codigo %d\n", WEXITSTATUS(st));
+    printf("[pai] wait devolveu %d: acabaram os filhos\n", quem);
+    return 0;
+}
+```
+
+```
+[filho 1] trabalhando
+[filho 2] trabalhando
+[filho 3] trabalhando
+[pai] um filho saiu com codigo 1
+[pai] um filho saiu com codigo 2
+[pai] um filho saiu com codigo 3
+[pai] wait devolveu -1: acabaram os filhos
+```
+
+O primeiro laço cria os filhos; o segundo os recolhe, um por volta (seção 4).
 
 ---
 
-# 🧟 4. Zumbis e órfãos
+# 🚪 3. `exit` e `_exit`: encerrar o processo
 
-## Zumbi
+| Forma | Sintaxe | O que faz |
+|---|---|---|
+| **`return`** no `main` | `return 0;` | o mesmo que `exit(0)` |
+| **`exit`** | `exit(0);` | envia o que está no buffer do `printf`, roda as funções registradas com `atexit` e encerra |
+| **`_exit`** | `_exit(0);` | encerra direto, **sem** nada disso |
 
-Quando um filho **termina**, ele **não some** na hora: o kernel guarda o **código de saída** até que o pai o leia (com `wait`). Nesse intervalo, o filho é um ***zumbi***: já morreu, não executa mais nada, mas ainda ocupa uma entrada na tabela de processos.
+O número é o **código de saída**, que o pai pode ler (seção 4.3). Nenhuma das três retorna.
 
-Teste: o filho termina na hora; o pai **dorme 1 segundo sem chamar `wait`**, olha o filho com o comando `ps` e só depois chama `waitpid`:
+## 3.1 E se o filho não encerrar?
+
+Ele **não** roda para sempre: sai do `if` e executa o código que era do pai.
 
 ```c
-pid_t pid = fork();
-if (pid == 0) _exit(0);                  // filho termina imediatamente
-sleep(1);                                // pai ainda NÃO chama wait
-// ... ps -o pid,ppid,stat,comm -p <pid> ...     (mostra o filho)
-waitpid(pid, NULL, 0);                   // agora recolhe
-// ... ps -o pid,ppid,stat,comm -p <pid> ...     (mostra de novo)
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+int main(void) {
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
+
+    if (pid == 0) {
+        printf("[filho] meu trabalho\n");
+        // faltou o _exit: o filho segue em frente
+    }
+
+    if (pid > 0) wait(NULL);
+    printf("codigo pensado so para o pai (pid=%d)\n", getpid());
+    return 0;
+}
 ```
 
-Saída medida:
-
 ```
-antes do wait:
-  PID  PPID STAT COMMAND
-20294 20293 Z    z              ← STAT = Z: ZUMBI (o processo morreu, mas segue na tabela)
-depois do wait:
-  PID  PPID STAT COMMAND
-                                ← sumiu: o wait o recolheu
+[filho] meu trabalho
+codigo pensado so para o pai (pid=15658)      ← foi o filho
+codigo pensado so para o pai (pid=15657)
 ```
 
-Um programa que cria filhos e **nunca chama `wait`** acumula zumbis ([[Término de Processos]]). Com poucos, é inofensivo; com muitos, esgota a tabela de processos. (Outra forma de recolhê-los é tratar o sinal `SIGCHLD`, que o kernel envia ao pai quando um filho termina: [[Sinais em C]].)
+Por isso o filho deve terminar (`_exit`) ou virar outro programa (`exec`) dentro do `if`.
 
-**O pai é obrigado a chamar `wait`?** O compilador e o sistema não obrigam, mas é **a prática correta**. Sem `wait`, o filho fica zumbi **até o pai terminar**; quando o pai termina, os zumbis são herdados pelo PID 1, que os recolhe. Por isso, em um programa **curto**, esquecer o `wait` é quase inofensivo. Em um programa **longo** (um servidor, um shell) que cria filhos o tempo todo, os zumbis **se acumulam** até esgotar a tabela de processos. Regra: **todo pai de longa duração deve recolher os seus filhos**.
+## 3.2 Por que `_exit` no filho?
 
-## Órfão
+O `printf` não escreve direto na tela: guarda o texto num **buffer**, na memória do processo ([[Entrada e Saída (stdio) em C]]). O `fork` copia a memória, e o buffer vai junto.
 
-Se o **pai morre antes do filho**, o filho **não morre junto**: ele continua rodando normalmente, vira **órfão** e é **adotado** pelo processo de PID 1, que passa a ser o novo pai e recolhe o seu fim. Medido: um filho que dormia um segundo enquanto o pai saía viu o seu `getppid()` mudar para `1` ([[Processo raiz (PID 1)]]).
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+int main(void) {
+    printf("texto do pai\n");             // no pipe, fica no buffer
+    pid_t pid = fork();                   // o buffer é copiado junto
+    if (pid == -1) { perror("fork"); return 1; }
+
+    if (pid == 0) exit(0);                // troque por _exit(0) e compare
+
+    waitpid(pid, NULL, 0);
+    return 0;
+}
+```
+
+Com a saída indo para um *pipe* (`./teste | cat`):
+
+```
+texto do pai          ← o exit do filho enviou a CÓPIA
+texto do pai          ← o pai enviou o original
+```
+
+Com `_exit(0)` no filho, a linha saiu **uma vez**: ele descarta a cópia, que não era dele.
+
+No terminal o problema não aparece, porque lá o buffer é enviado a cada `\n`. Em arquivo ou *pipe*, só quando enche ou no fim do programa.
+
+## 3.3 E o texto do próprio filho?
+
+O `_exit` também descarta o que **o filho** escreveu. Para garantir que saia, chame `fflush(stdout)` antes:
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+int main(void) {
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
+
+    if (pid == 0) {
+        printf("[filho] com fflush\n");
+        fflush(stdout);                   // entregue ao kernel: vai aparecer
+        printf("[filho] sem fflush\n");   // fica no buffer...
+        _exit(0);                         // ...e se perde aqui
+    }
+
+    waitpid(pid, NULL, 0);
+    return 0;
+}
+```
+
+Com `./teste | cat`, só apareceu `[filho] com fflush`.
+
+| Situação | O que fazer |
+|---|---|
+| o pai imprimiu algo antes do `fork` | `fflush(stdout)` **antes do `fork`** |
+| o filho imprimiu algo e vai terminar | `fflush(stdout)` e depois `_exit` |
+| programa comum, sem `fork` | `return` ou `exit`, normalmente |
+
+---
+
+# ⏳ 4. `wait` e `waitpid`: esperar o filho
+
+| Função | Sintaxe | Espera por |
+|---|---|---|
+| **`wait`** | `wait(&st);` | **um** filho, o primeiro que terminar |
+| **`waitpid`** | `waitpid(pid, &st, 0);` | o filho **`pid`** |
+| **`waitpid`** sem bloquear | `waitpid(pid, &st, WNOHANG);` | ninguém: só consulta (devolve `0` se ele ainda roda) |
+
+As duas **bloqueiam** o pai até o filho terminar e devolvem o PID dele, ou `-1` se não há filho para esperar. O `st` é um `int` onde o kernel anota **como** o filho terminou. Se isso não interessa, passe `NULL`: `wait(NULL)`.
+
+## 4.1 `wait` espera um filho, não todos
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+int main(void) {
+    pid_t lento = fork();
+    if (lento == 0) { sleep(2); _exit(2); }       // termina depois de 2 s
+
+    pid_t rapido = fork();
+    if (rapido == 0) { sleep(1); _exit(1); }      // termina depois de 1 s
+
+    int st;
+    wait(&st);
+    printf("1o wait: codigo %d\n", WEXITSTATUS(st));
+    wait(&st);
+    printf("2o wait: codigo %d\n", WEXITSTATUS(st));
+    return 0;
+}
+```
+
+```
+1o wait: codigo 1        ← voltou com o rápido
+2o wait: codigo 2        ← voltou com o lento
+```
+
+Para N filhos são N chamadas. O laço `while (wait(&st) > 0)` da seção 2.5 é só um jeito cômodo de repetir até o `wait` devolver `-1`. Com um filho, basta uma chamada, sem laço.
+
+## 4.2 Como o filho terminou?
+
+Um processo termina de duas formas, e o significado do número depende de qual foi:
+
+| Terminou | Quem escolheu o número | Pergunte com | Leia com |
+|---|---|---|---|
+| **sozinho** (`return`, `exit`, `_exit`) | o programador | `WIFEXITED(st)` | `WEXITSTATUS(st)` |
+| **morto por um sinal** (`abort`, `kill`, acesso inválido) | o sistema | `WIFSIGNALED(st)` | `WTERMSIG(st)` |
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+static void mostra(pid_t pid) {
+    int st;
+    waitpid(pid, &st, 0);
+    if (WIFEXITED(st))                                     // ① saiu sozinho?
+        printf("saiu sozinho, codigo %d\n", WEXITSTATUS(st));
+    else if (WIFSIGNALED(st))                              // ② foi morto?
+        printf("morto pelo sinal %d\n", WTERMSIG(st));
+}
+
+int main(void) {
+    pid_t a = fork();
+    if (a == 0) _exit(6);          // termina por conta própria, com código 6
+    mostra(a);
+
+    pid_t b = fork();
+    if (b == 0) abort();           // é morto pelo sinal SIGABRT, que é o número 6
+    mostra(b);
+    return 0;
+}
+```
+
+```
+saiu sozinho, codigo 6
+morto pelo sinal 6
+```
+
+Os dois `6` não têm relação: o primeiro é um código que escolhemos, o segundo é o número do sinal `SIGABRT` ([[Sinais em C]]). Por isso se pergunta **antes** com `WIFEXITED` ou `WIFSIGNALED`.
+
+As macros são necessárias porque o `st` guarda as duas informações empacotadas em bits ([[Operações com Bits em C]]). Imprimir `st` direto dá um número sem sentido: `_exit(7)` aparece como `1792`.
+
+## 4.3 Que código de saída usar?
+
+| Código | Significado |
+|---|---|
+| `0` ou `EXIT_SUCCESS` | deu certo |
+| `1` ou `EXIT_FAILURE` | falhou |
+| de `2` a `125` | livres: **você** define o que significam |
+| `126` e `127` | usados pelo shell: não conseguiu executar / comando não encontrado |
+| `128 + n` | como o shell mostra "morto pelo sinal `n`" (`137` = `128 + 9`) |
+
+O valor vai de 0 a 255; acima disso é cortado (`_exit(300)` chega como `44`). O padrão C só define as duas constantes, e o resto é convenção.
+
+Exemplo com códigos próprios, em que o filho informa **por que** falhou:
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+enum { OK = 0, ERRO_ARQUIVO = 3, ERRO_REDE = 4 };      // códigos escolhidos por nós
+
+int main(void) {
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
+
+    if (pid == 0) {
+        FILE *f = fopen("nao_existe.txt", "r");
+        if (f == NULL) _exit(ERRO_ARQUIVO);            // informa o motivo
+        fclose(f);
+        _exit(OK);
+    }
+
+    int st;
+    waitpid(pid, &st, 0);
+    if (WIFEXITED(st) && WEXITSTATUS(st) == ERRO_ARQUIVO)
+        printf("[pai] o filho nao achou o arquivo\n");
+    return 0;
+}
+```
+
+```
+[pai] o filho nao achou o arquivo
+```
+
+## 4.4 Zumbis e órfãos
+
+**Zumbi** é o filho que terminou e ainda não foi recolhido. O kernel guarda o código de saída até o pai chamar `wait`.
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+int main(void) {
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
+    if (pid == 0) _exit(0);                       // o filho termina na hora
+
+    char cmd[64];
+    snprintf(cmd, sizeof cmd, "ps -o pid,stat,comm -p %d", (int)pid);
+
+    sleep(1);                                     // o pai ainda não chamou wait
+    system(cmd);
+    waitpid(pid, NULL, 0);                        // agora recolhe
+    system(cmd);
+    return 0;
+}
+```
+
+```
+  PID STAT COMMAND
+15668 Z    pr_zumbi        ← Z = zumbi
+  PID STAT COMMAND         ← depois do waitpid, sumiu
+```
+
+O sistema não obriga o pai a chamar `wait`. Num programa curto, os zumbis somem quando ele termina. Num servidor, que roda por meses, eles se acumulam até esgotar a tabela de processos.
+
+**Órfão** é o contrário: o pai termina **antes** do filho. O filho continua vivo e é adotado por outro processo, em geral o de PID 1 ([[Processo raiz (PID 1)]]).
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
+
+    if (pid == 0) {
+        printf("[filho] meu pai: %d\n", getppid());
+        sleep(1);                                 // enquanto isso, o pai termina
+        printf("[filho] meu pai: %d\n", getppid());
+        return 0;
+    }
+
+    usleep(200000);                               // 0,2 s: dá tempo do 1º printf
+    return 0;                                     // o pai sai sem esperar
+}
+```
+
+```
+[filho] meu pai: 15688
+[filho] meu pai: 1
+```
 
 ---
 
@@ -555,6 +548,21 @@ Não existe uma função chamada `exec`. Esse é o nome da **família**, que tem
 | **`execv`**  | caminho               | num array  | herda as atuais       |
 | **`execvp`** | nome                  | num array  | herda as atuais       |
 | **`execve`** | caminho               | num array  | **você passa**        |
+
+A sintaxe de cada uma, rodando o mesmo comando `ls -1 pasta`:
+
+```c
+char *args[] = {"ls", "-1", "pasta", NULL};       // para as versões com v
+char *amb[]  = {"IDIOMA=pt", NULL};               // para as versões com e
+
+execl ("/bin/ls", "ls", "-1", "pasta", (char *)NULL);
+execlp("ls",      "ls", "-1", "pasta", (char *)NULL);
+execle("/bin/ls", "ls", "-1", "pasta", (char *)NULL, amb);
+
+execv ("/bin/ls", args);
+execvp("ls",      args);
+execve("/bin/ls", args, amb);
+```
 
 Não é preciso decorar: o nome é `exec` + letras, e cada letra tem um significado.
 
@@ -584,7 +592,7 @@ Por isso não é preciso um `if`: se a linha **depois** do `exec` executou, é p
 | sem permissão de execução, ou é um diretório | `EACCES` (13): *Permission denied* |
 | é executável, mas não é um programa válido | `ENOEXEC` (8): *Exec format error* |
 
-E o código de saída do **novo** programa? Não vem pelo `exec`. Quem o recebe é o **pai**, pelo `waitpid` (seção 3).
+E o código de saída do **novo** programa? Não vem pelo `exec`. Quem o recebe é o **pai**, pelo `waitpid` (seção 4).
 
 ## 5.3 Um exemplo de cada
 
@@ -798,102 +806,48 @@ Este é um mini-shell de um comando só. A próxima seção detalha esse padrão
 
 ---
 
-# 🐚 6. O padrão `fork` + `exec` + `wait`: como o shell roda um comando
+# 🐚 6. Juntando tudo: como o shell faz `ls > saida.txt`
 
-Juntando tudo, o ciclo de **qualquer** shell ([[Interpretador de Comandos Shell]]):
-
-```
-shell (pai) ── fork ──► filho (cópia do shell)
-    │                        │ exec("ls")   ← o filho TROCA de programa e vira o "ls"
-    │ waitpid ◄──────────────┘ termina com código N
-    ▼
-volta ao prompt, lê o código de saída
-```
-
-Por que duas peças e não uma só ("crie um processo novo rodando X")? Porque **entre** o `fork` e o `exec`, o filho ainda é uma cópia do shell e pode **arrumar o ambiente** antes de virar o outro programa. O `exec` **mantém** o que foi arrumado.
-
-## 6.1 Exemplo: como funciona `ls > saida.txt`
-
-Quando você digita `ls -l a.c > saida.txt`, o shell **não** ensina o `ls` a escrever em arquivos. O `ls` sempre escreve no descritor **1** (a saída padrão). Quem faz o desvio é o **filho, antes do `exec`**, com `dup2`:
+Para rodar um comando, o shell usa `fork` + `exec` + `wait` (o programa da seção 5.6). São duas chamadas separadas, `fork` e `exec`, porque **entre as duas** o filho pode preparar o ambiente. É ali que entra o `>`:
 
 ```c
-pid_t pid = fork();
-if (pid == 0) {                                              // FILHO
-    int fd = open("saida.txt", O_WRONLY | O_CREAT | O_TRUNC, 0644);  // (a)
-    if (fd < 0) { perror("open"); _exit(1); }
-    dup2(fd, 1);                                             // (b)
-    close(fd);                                               // (c)
-    execlp("ls", "ls", "-l", "a.c", (char *)NULL);           // (d)
-    perror("exec"); _exit(127);                              // só se o exec falhou
-}
-int st; waitpid(pid, &st, 0);                                // PAI espera
-printf("[pai] ls terminou com codigo %d\n", WEXITSTATUS(st));
-```
+#include <stdio.h>
+#include <fcntl.h>
+#include <unistd.h>
+#include <sys/wait.h>
 
-**Passo a passo (no filho):**
-
-- **(a) `open`** abre `saida.txt` e devolve um descritor livre, por exemplo `3`.
-- **(b) `dup2(fd, 1)`** faz o descritor **1** passar a apontar para o **mesmo arquivo** que o `fd`. Ele fecha o que o 1 apontava antes (o terminal) e o redireciona.
-- **(c) `close(fd)`** fecha o `3`, que já não é necessário: o arquivo continua aberto pelo `1`.
-- **(d) `execlp`** vira o `ls`, que **herda os descritores**. Quando ele escreve "no stdout" (fd 1), o texto vai para o `saida.txt`, **sem o `ls` saber**.
-
-A tabela de descritores do filho, antes e depois:
-
-| fd | Antes do `dup2` | Depois do `dup2` + `close` |
-|---|---|---|
-| 0 | teclado | teclado |
-| 1 | **terminal** | **`saida.txt`** |
-| 2 | terminal | terminal |
-| 3 | `saida.txt` | (fechado) |
-
-Resultado medido: na tela só apareceu `[pai] ls terminou com codigo 0`, e o `saida.txt` ficou com a linha do `ls`:
-
-```
--rw-r--r-- 1 root root 301 Dec 26 18:45 /tmp/pr/a.c
-```
-
-O mesmo raciocínio vale para os *pipes* de `ls | grep x`: o shell faz `dup2` de cada ponta do *pipe* em 0 ou 1 antes do `exec` ([[Pipes e Sockets em C]]).
-
-## 6.2 Uma função reutilizável (testada)
-
-```c
-static int executa(char *const argv[]) {
+int main(void) {
     pid_t pid = fork();
-    if (pid < 0) return -1;                       // fork falhou
-    if (pid == 0) {                               // FILHO: vira o programa pedido
-        execvp(argv[0], argv);
-        perror(argv[0]);                          // só chega aqui se o exec FALHOU
+    if (pid == -1) { perror("fork"); return 1; }
+
+    if (pid == 0) {
+        int fd = open("saida.txt", O_WRONLY | O_CREAT | O_TRUNC, 0644);   // ①
+        if (fd == -1) { perror("open"); _exit(1); }
+        dup2(fd, 1);                                                      // ②
+        close(fd);                                                        // ③
+        execlp("ls", "ls", "-1", "pasta", (char *)NULL);                  // ④
+        perror("ls");
         _exit(127);
     }
-    int st;                                       // PAI: espera o filho
-    if (waitpid(pid, &st, 0) < 0) return -1;
-    if (WIFEXITED(st))   return WEXITSTATUS(st);  // código normal
-    if (WIFSIGNALED(st)) return -WTERMSIG(st);    // morto por sinal: devolve o sinal negativo
-    return -1;
+
+    waitpid(pid, NULL, 0);
+    printf("[pai] pronto, veja saida.txt\n");
+    return 0;
 }
 ```
 
-Passo a passo:
+O `ls` sempre escreve no descritor **1**, a saída padrão. O filho troca o destino do 1 **antes** de virar o `ls`:
 
-1. `char *const argv[]` é o vetor de argumentos terminado em `NULL`, o mesmo formato do `execvp` (com `argv[0]` = nome do programa).
-2. `fork()` cria o filho. O pai recebe o PID; o filho recebe `0`.
-3. No **filho** (`pid == 0`), `execvp(argv[0], argv)` troca o processo pelo programa pedido, procurando no `PATH`.
-4. Se o `exec` falhar, o filho imprime o erro e sai com **127**.
-5. No **pai**, `waitpid` espera o filho e `WIFEXITED`/`WIFSIGNALED` descobrem como ele terminou.
-6. A função **devolve** o código de saída do filho; se o filho foi morto por um sinal, devolve o número do sinal **negativo** (para não confundir com um código de saída).
+- **①** Abre `saida.txt` e recebe um descritor livre, em geral o `3`.
+- **②** `dup2(fd, 1)` faz o descritor 1 apontar para o mesmo arquivo ([[Chamadas de Sistema em C]]).
+- **③** O `3` não é mais necessário.
+- **④** O `exec` mantém os descritores. O `ls` escreve no 1 como sempre, sem saber que virou um arquivo.
 
-Uso e resultados medidos:
+O `saida.txt` ficou com `a.txt` e `b.txt`, e na tela só apareceu a mensagem do pai. O `|` do shell usa a mesma ideia, com um *pipe* no lugar do arquivo ([[Pipes e Sockets em C]]).
 
-```c
-char *a1[] = {"echo", "ola mundo", NULL};         executa(a1);   // imprime "ola mundo", devolve 0
-char *a2[] = {"false", NULL};                     executa(a2);   // devolve 1
-char *a3[] = {"sh", "-c", "kill -9 $$", NULL};    executa(a3);   // devolve -9 (morto por SIGKILL)
-char *a4[] = {"programa_inexistente", NULL};      executa(a4);   // "No such file or directory", devolve 127
-```
+## `system`: o atalho
 
-## 6.3 E o `system()`?
-
-`system("ls -l")` faz exatamente isso por baixo: `fork` + `exec` de um shell (`sh -c "ls -l"`) + `wait`. É cômodo, mas passa a string por um **shell**, o que é perigoso com texto vindo do usuário (*command injection*). Com `fork`/`execvp`, **cada argumento é separado**, e nada é interpretado ([[stdlib e Utilitários em C]]).
+`system("ls -1 pasta")` faz `fork`, `exec` e `wait` por você, mas entrega o texto a um shell. Nunca use com texto digitado pelo usuário: `"pasta; rm -rf ~"` executaria os **dois** comandos. Com `execvp`, cada argumento vai separado e nada é interpretado ([[stdlib e Utilitários em C]]).
 
 ---
 
@@ -901,44 +855,32 @@ char *a4[] = {"programa_inexistente", NULL};      executa(a4);   // "No such fil
 
 | Erro | Efeito | Correção |
 |---|---|---|
-| Não conferir o `-1` do `fork` | seguir como se tivesse filho | `if (pid < 0) { perror("fork"); ... }` |
-| Esquecer o `if (pid == 0)` | pai **e** filho executam tudo | separar os caminhos |
-| Filho que não termina (segue o código do pai) | processos duplicados, laços de `fork` | `_exit` ou `exec` no filho |
-| Esperar que as variáveis sejam **compartilhadas** | o pai não vê as mudanças do filho | memória é **separada**: usar *pipes* ([[Pipes e Sockets em C]]) |
-| `fork` com buffer da `stdio` pendente | texto duplicado | `fflush(stdout)` antes |
-| Não chamar `wait` | **zumbis** acumulam | `wait`/`waitpid` para cada filho |
-| Esquecer o `NULL` final do `exec` | comportamento indefinido | `(char *)NULL` |
-| Usar o código depois do `exec` como se rodasse | só roda se o `exec` **falhou** | tratar a falha e `_exit(127)` |
-| `execl("ls", ...)` sem caminho e sem `p` | `exec` falha (`ENOENT`) | usar `execlp`/`execvp`, ou o caminho completo |
-| Esperar que `execle`/`execve` **herdem** as variáveis | o programa novo recebe só o que você passou (sem `PATH`) | passar o ambiente completo, ou usar as variantes sem `e` |
-| Texto pendente no `printf` antes do `exec` | o texto **some** (o buffer é descartado) | `fflush(stdout)` antes do `exec` |
-| Ler `WEXITSTATUS` sem `WIFEXITED` | valor sem sentido | testar a macro antes |
-| Tratar o `status` como o código de saída | `1792` em vez de `7` | usar as macros `W...` |
-| Achar que `wait` espera **todos** os filhos | o pai segue quando só o primeiro terminou | uma chamada por filho (laço ou `waitpid` de cada PID) |
-| Filho sem `_exit` | cai para fora do `if` e executa o código do pai | `_exit`, `return` ou `exec` no filho |
-| `exit` no filho de um `fork` | buffer e `atexit` do pai rodam de novo no filho | `_exit` (e `fflush` antes, se precisar) |
-| Ler `WEXITSTATUS` num processo morto por sinal | número sem sentido (o código não existe) | testar `WIFEXITED` antes e `WIFSIGNALED` no outro caso |
-| `fork` em laço sem controle | *fork bomb*: esgota o sistema | limitar e recolher os filhos |
-| Contar com a ordem pai × filho | resultado varia | sincronizar com `wait` |
+| Filho sem `_exit` nem `exec` | executa também o código do pai | encerrar dentro do `if (pid == 0)` |
+| `fork` num laço sem o filho sair | os processos se multiplicam | `_exit` no filho |
+| Esperar que o pai veja as variáveis do filho | cada um tem a sua cópia | usar um *pipe* |
+| `exit` no filho | texto do pai sai repetido | `_exit` |
+| `printf` seguido de `_exit` ou `exec` | o texto some | `fflush(stdout)` antes |
+| Achar que `wait` espera todos | o pai segue após o primeiro | uma chamada por filho |
+| Ler `st` direto, ou `WEXITSTATUS` sem testar | número sem sentido | `WIFEXITED(st)` antes |
+| Nunca chamar `wait` | zumbis se acumulam | recolher cada filho |
+| `execl("ls", ...)` | falha: não procura no `PATH` | `execlp`, ou o caminho completo |
+| Esquecer o `NULL` final no `exec` | comportamento indefinido | terminar com `(char *)NULL` |
 
 ---
 
 # ✅ Resumo do Conceito
 
-- **Processo** = programa em execução (a receita sendo seguida), com PID, memória e descritores **próprios**; formam uma **árvore** (pai → filhos), com raiz no PID 1
-- **`fork()`** cria uma **cópia** e **retorna duas vezes**: `0` no **filho**, o **PID do filho** no **pai**, `-1` em erro; `if (pid == 0)` separa os caminhos
-- Cada `fork` **dobra** os processos que o executam: dois `fork` seguidos dão **4** processos; num laço, o filho precisa dar `_exit` para não multiplicar
-- **Memória separada:** o filho altera `global`/`local` (110/101) e o pai segue com 10/1 (*copy-on-write* por baixo); já os **arquivos abertos** são **compartilhados** (mesmo cursor); a ordem de execução pai × filho **não é garantida**
-- O filho herda o **buffer da `stdio`**: texto pendente sai **duas vezes**; use `fflush` antes do `fork` e `_exit` no filho
-- O filho deve **terminar ou virar outro programa** antes de alcançar o código do pai; se esquecer, **não roda para sempre**, mas **cai para fora do `if`** e executa o que era do pai
-- **`exit`** faz a faxina da biblioteca C (`atexit`, descarrega a `stdio`) e chama **`_exit`**, que vai direto ao kernel; no filho de um `fork`, use **`_exit`** para não duplicar buffers e `atexit` do pai
-- **`wait`** recolhe **um** filho (o primeiro a terminar), **`waitpid`** um filho específico; nenhum espera "todos": com N filhos, N chamadas (o laço `while (wait(&st) > 0)` é só a forma comum)
-- O `status` é **empacotado em bits** (`exit(7)` → `1792`); descubra **como** terminou (`WIFEXITED` × `WIFSIGNALED`) e **só então** leia o número: `WEXITSTATUS` (código **escolhido pelo programador**) ou `WTERMSIG` (sinal **escolhido pelo sistema**); `wait` sem filhos devolve `-1`
-- **Código de saída:** de 0 a 255 (`_exit(300)` → 44); `0` = sucesso; a linguagem só padroniza `EXIT_SUCCESS` (0) e `EXIT_FAILURE` (1); o resto é **convenção sua** (documente) ou do sistema (`127` = não encontrado, `128+n` no shell = morto pelo sinal `n`, `<sysexits.h>`)
-- **Zumbi** = filho terminado e **não recolhido** (estado `Z` no `ps`); **órfão** = filho cujo pai morreu, adotado pelo PID 1
-- **`exec`** **troca** o programa do processo (mesmo PID, mesmos descritores). São **seis funções** que fazem o mesmo: `execl`, `execlp`, `execle`, `execv`, `execvp`, `execve`; as letras dizem como passar os dados: `l` (um a um) ou `v` (array), `p` (busca no `PATH`), `e` (você passa o ambiente). Se der certo **não retorna**; se falhar, **`-1`** e `errno` (no filho, `_exit(127)`). Só o `execve` é chamada de sistema
-- **Padrão do shell:** `fork` + `exec` + `wait`; entre `fork` e `exec` o filho redireciona com `dup2` (é assim que `ls > saida.txt` funciona)
-- `system()` = `fork` + `exec sh -c` + `wait` (perigoso com entrada do usuário); `fork`/`execvp` com argumentos separados é seguro
+- **Processo** = programa em execução, com PID e memória **próprios**
+- **`fork`** cria uma cópia que continua do mesmo ponto; retorna o **PID do filho** no pai, **`0`** no filho e **`-1`** em erro
+- As **variáveis** são copiadas; os **arquivos abertos** são compartilhados; a ordem de execução não é garantida
+- Cada `fork` **dobra** os processos; num laço, o filho precisa sair com `_exit`
+- **`exit`** envia o buffer e roda os `atexit`; **`_exit`** encerra direto. No filho, use `fflush(stdout)` + `_exit`
+- **`wait`** espera **um** filho qualquer; **`waitpid`**, um específico; ambos devolvem `-1` quando não há filhos
+- Pergunte **como** terminou (`WIFEXITED` ou `WIFSIGNALED`) antes de ler o número (`WEXITSTATUS` ou `WTERMSIG`)
+- Código de saída: `0` = certo, outro valor = falha; o significado dos demais é você quem define
+- **Zumbi** = terminou e não foi recolhido; **órfão** = o pai terminou antes
+- **`exec`** troca o programa e mantém o PID; são seis funções (`l`/`v`, `p`, `e`); só retorna se falhar (`-1`)
+- **Shell** = `fork` + (`dup2`) + `exec` + `wait`
 
 ---
 

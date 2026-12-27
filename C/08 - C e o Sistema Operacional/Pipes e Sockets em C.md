@@ -10,339 +10,490 @@ source: "POSIX.1-2017 (pipe, mkfifo, socket, bind, listen, accept, connect, send
 
 📚 **Referência:** `man 2 pipe`, `man 7 pipe`, `man 2 socket`, `man 7 tcp`, POSIX.1-2017 e experimentos reais com `gcc` 13.3 em Linux x86-64 | Anterior: [[Sinais em C]] | Próxima: *C por Dentro* (módulo 09) | Teoria de redes em [[TCP-IP]] e [[Fundamentos do Modelo OSI]]
 
-> 🧭 **Como ler esta nota:** processos têm memória **separada** ([[Processos em C]]), então, para conversar, precisam de um **canal** que passe pelo kernel. Esta nota apresenta dois: o ***pipe***, que liga processos **da mesma máquina** (seções 1 a 3), e o ***socket***, que liga processos na mesma máquina **ou em máquinas diferentes pela rede** (seções 4 a 6). Os dois usam o mesmo `read`/`write` de [[Chamadas de Sistema em C]]: um canal é só um **descritor de arquivo** a mais.
+> 🧭 **Como ler esta nota:** processos não enxergam a memória uns dos outros ([[Processos em C]]). Para trocar dados, usam um canal. O ***pipe*** liga processos da **mesma máquina** (seções 2 e 3); o ***socket*** liga também máquinas diferentes, **pela rede** (seções 4 e 5). Os dois são descritores de arquivo, como em [[Chamadas de Sistema em C]]. Cada exemplo é um programa completo: salve como `teste.c` e rode com `gcc -Wall teste.c -o teste && ./teste`.
 
 ---
 
-# 🗣️ 1. O problema: como dois processos conversam?
+# 🗣️ 1. As formas de conversar
 
-Depois de um `fork`, pai e filho **não compartilham variáveis**: o filho mudou `global` e o pai nem soube ([[Processos em C]]). Para trocar dados é preciso um mecanismo de **comunicação entre processos** (IPC, *inter-process communication*):
+| Canal | Direção | Liga | Sintaxe para criar |
+|---|---|---|---|
+| **Pipe** | uma só | pai e filho (ou irmãos) | `pipe(fd);` |
+| **FIFO** | uma só | processos quaisquer da máquina | `mkfifo("/tmp/fila", 0644);` |
+| **Socket** | as duas | qualquer processo, inclusive em outra máquina | `socket(AF_INET, SOCK_STREAM, 0);` |
 
-| Mecanismo | Resumo | Nesta nota |
-|---|---|---|
-| **Pipe** | canal de bytes de **mão única**, entre processos aparentados | seções 2 e 3 |
-| **FIFO** (*named pipe*) | um pipe com **nome de arquivo**, para processos sem parentesco | seção 3.4 |
-| **Socket** | canal de **mão dupla**, local ou pela **rede** | seções 4 a 6 |
-| Memória compartilhada | uma região de memória **comum** (rápida, exige sincronização) | [[Arquivos Mapeados em Memória]], [[Páginas Compartilhadas]] |
-| Sinais | só um **aviso** (sem dados) | [[Sinais em C]] |
+Existem outras, como a memória compartilhada ([[Páginas Compartilhadas]]) e os sinais, que avisam mas não levam dados ([[Sinais em C]]).
 
 ---
 
-# 🪈 2. O `pipe`: um cano de bytes
+# 🪈 2. `pipe`: um cano entre processos
+
+> 💡 ***Pipe*:** um cano dentro do kernel. O que entra por uma ponta sai pela outra, na mesma ordem.
+
+| Função | O que faz | Sintaxe | Retorna |
+|---|---|---|---|
+| **`pipe`** | cria o cano e preenche dois descritores | `int fd[2]; pipe(fd);` | `0`, ou `-1` |
+
+```
+ write(fd[1], ...) ──►  ═══════ cano ═══════  ──► read(fd[0], ...)
+```
+
+Para lembrar: `fd[0]` é a **leitura** (como o 0 da entrada padrão) e `fd[1]` é a **escrita** (como o 1 da saída padrão).
+
+## 2.1 O pai escreve, o filho lê
 
 ```c
+#include <stdio.h>
 #include <unistd.h>
-int pipe(int fd[2]);        // 0 = ok, -1 = erro
-```
+#include <sys/wait.h>
 
-> 💡 ***Pipe*** (cano): um canal **dentro do kernel** com **duas pontas**: tudo que se **escreve** numa ponta pode ser **lido** na outra, **na mesma ordem** (como uma fila). Mão **única**.
+int main(void) {
+    int fd[2];
+    if (pipe(fd) == -1) { perror("pipe"); return 1; }   // ① antes do fork
 
-`pipe(fd)` cria o canal e preenche o array com **dois descritores de arquivo**:
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
 
-```
-           ┌─────────────── pipe (buffer dentro do kernel) ───────────────┐
- write() ─►│ fd[1]  ═══════════ bytes ═══════════►  fd[0]                  │─► read()
-           └───────────────────────────────────────────────────────────────┘
-   quem ESCREVE usa fd[1]                                  quem LÊ usa fd[0]
-```
+    if (pid == 0) {                                     // FILHO: lê
+        close(fd[1]);                                   // ② não vai escrever
+        char buf[64];
+        ssize_t n;
+        while ((n = read(fd[0], buf, sizeof buf)) > 0)  // ③ até o fim
+            printf("[filho] recebi: %.*s\n", (int)n, buf);
+        printf("[filho] read devolveu %zd: fim\n", n);
+        fflush(stdout);
+        _exit(0);
+    }
 
-Mnemônico: `fd[0]` é por onde **sai** (como o `0` do `stdin`) e `fd[1]` por onde **entra** (como o `1` do `stdout`). Medido: o primeiro `pipe` entregou `fd[0] = 3` e `fd[1] = 4`.
-
-## 2.1 Pai escreve, filho lê (passo a passo)
-
-O pipe **só é útil se for criado ANTES do `fork`**: assim, pai e filho **herdam os dois descritores** e passam a enxergar o mesmo canal.
-
-```c
-int fd[2];
-pipe(fd);                                    // ① cria o canal (antes do fork!)
-pid_t pid = fork();
-if (pid == 0) {                              // ② FILHO: vai LER
-    close(fd[1]);                            //    fecha a ponta de escrever (não vai usar)
-    char buf[16]; ssize_t n;
-    while ((n = read(fd[0], buf, sizeof buf)) > 0)        // ③ lê até acabar
-        printf("[filho] leu %zd bytes: '%.*s'\n", n, (int)n, buf);
-    printf("[filho] read devolveu %zd (EOF)\n", n);
-    _exit(0);
+    close(fd[0]);                                       // PAI: ② não vai ler
+    write(fd[1], "ola, filho", 10);
+    close(fd[1]);                                       // ④ avisa que acabou
+    waitpid(pid, NULL, 0);
+    return 0;
 }
-close(fd[0]);                                // ④ PAI: fecha a ponta de ler (não vai usar)
-write(fd[1], "ola ", 4);                     // ⑤ escreve em três pedaços
-write(fd[1], "filho, ", 7);
-write(fd[1], "tudo bem?", 9);
-close(fd[1]);                                // ⑥ fecha: sinaliza "acabou"
-waitpid(pid, NULL, 0);
 ```
 
-Saída medida:
+- **①** O pipe é criado **antes** do `fork`. Só assim o filho herda os descritores e os dois usam o mesmo cano.
+- **②** Cada um fecha a ponta que não vai usar.
+- **③** O `read` espera enquanto o cano está vazio, e devolve `0` quando não há mais ninguém para escrever.
+- **④** Fechar a escrita é o jeito de dizer "acabou".
 
 ```
-[filho] leu 16 bytes: 'ola filho, tudo '
-[filho] leu 4 bytes: 'bem?'
-[filho] read devolveu 0 (EOF), total=20
+[filho] recebi: ola, filho
+[filho] read devolveu 0: fim
 ```
 
-Três coisas importantes:
+(`%.*s` imprime exatamente `n` letras. É necessário porque o `read` não coloca `'\0'`.)
 
-**① É um fluxo de bytes, e não de mensagens.** O pai fez **3** escritas (4, 7 e 9 bytes), mas o filho recebeu **16 + 4**: os dados foram **emendados** e **re-cortados** pelo tamanho do buffer do leitor. O pipe **não preserva as fronteiras** das escritas. Se você precisa delimitar mensagens, combine um formato (tamanho antes, ou `\n` no fim).
+> ⚠️ **Por que fechar é obrigatório?** O `read` só devolve `0` quando **todas** as cópias da ponta de escrita foram fechadas. Se o filho não fechar a dele, espera para sempre por alguém que é ele mesmo.
 
-**② Fechar as pontas que não usa é obrigatório.** Cada processo fechou a ponta que **não** usa (`close(fd[1])` no filho, `close(fd[0])` no pai). O motivo:
-
-> O `read` só devolve **`0` (fim)** quando **todas** as pontas de escrita foram fechadas. Se o filho esquecesse de fechar a **sua** cópia de `fd[1]`, o pipe ainda teria um "escritor" vivo (ele mesmo), e o `read` ficaria **esperando para sempre**, mesmo depois de o pai terminar de escrever.
-
-O `close(fd[1])` do pai (passo ⑥) é o que **avisa** o leitor "acabaram os dados": é o `EOF` do pipe.
-
-**③ `read` bloqueia.** Se o pipe está vazio e ainda há escritores, o `read` **espera** (bloqueia) até chegar algo ou todos fecharem.
-
-## 2.2 Capacidade e bloqueio
-
-O buffer do pipe é **finito**. Medido (`fcntl(F_GETPIPE_SZ)`): **65 536 bytes** (64 KiB) no Linux. Se o escritor encher o buffer e **ninguém ler**, o `write` **bloqueia** (ou devolve `-1` se o descritor for não bloqueante; medido: encheu após **65 536 bytes**). É isso que faz um programa rápido esperar por um lento numa cadeia de pipes do shell.
-
-E o caminho inverso: escrever num pipe **sem nenhum leitor** mata o processo com **`SIGPIPE`**, ou `write` devolve `-1`/`EPIPE` se o sinal estiver ignorado ([[Sinais em C]]).
-
----
-
-# 🔗 3. O pipe + `dup2` + `exec`: o que o shell faz com `|`
-
-Os **mecanismos** das notas anteriores se juntam aqui: `dup2` redireciona um descritor ([[Chamadas de Sistema em C]]) e `exec` troca o programa ([[Processos em C]]).
-
-## 3.1 Capturar a saída de outro programa
-
-Quero rodar o `ls` e **guardar o que ele imprime** em vez de deixar sair na tela:
+## 2.2 O pipe não separa mensagens
 
 ```c
-int fd[2]; pipe(fd);
-pid_t pid = fork();
-if (pid == 0) {                                          // FILHO
-    close(fd[0]);                                        // não vai ler
-    dup2(fd[1], 1); close(fd[1]);                        // ① o stdout (fd 1) passa a ser a ponta de escrita
-    execlp("ls", "ls", "/etc/hostname", (char *)NULL);   // ② vira o "ls": ele escreve no fd 1... que é o pipe
-    _exit(127);
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    int fd[2];
+    if (pipe(fd) == -1) { perror("pipe"); return 1; }
+
+    write(fd[1], "ola ", 4);                  // três escritas...
+    write(fd[1], "tudo ", 5);
+    write(fd[1], "bem?", 4);
+    close(fd[1]);
+
+    char buf[8];
+    ssize_t n;
+    while ((n = read(fd[0], buf, sizeof buf)) > 0)      // ...lidas de 8 em 8
+        printf("li %zd bytes: '%.*s'\n", n, (int)n, buf);
+    return 0;
 }
-close(fd[1]);                                            // PAI
-char buf[256]; ssize_t n = read(fd[0], buf, sizeof buf - 1);   // ③ lê o que o "ls" escreveu
-buf[n > 0 ? n : 0] = '\0';
-waitpid(pid, NULL, 0);
 ```
 
-O truque do ①: o `ls` **não sabe** que a sua saída foi desviada; ele só escreve no descritor 1 como sempre. Medido: o pai capturou `/etc/hostname`.
-
-## 3.2 `popen`: o atalho
-
-Para o caso comum (rodar um comando e ler a saída), a `stdio` tem o atalho **`popen`**, que faz tudo isso por você e devolve um `FILE *`:
-
-```c
-FILE *p = popen("echo um; echo dois; echo tres", "r");   // "r": vou LER a saída do comando
-while (fgets(linha, sizeof linha, p)) ...               // lê como um arquivo qualquer
-int rc = pclose(p);                                      // espera o comando e devolve o status
+```
+li 8 bytes: 'ola tudo'
+li 5 bytes: ' bem?'
 ```
 
-Medido: leu **3 linhas** e `pclose` devolveu `0`. Atenção: como o `system`, o `popen` passa a string por um **shell**, então **não** use com texto do usuário ([[stdlib e Utilitários em C]]).
+Foram três escritas e duas leituras. O pipe é um **fluxo de bytes**: não guarda onde cada `write` terminou. Se isso importa, marque você mesmo, por exemplo com um `\n` no fim de cada mensagem.
 
-## 3.3 Montar `ls | wc -l` na mão
+## 2.3 Cheio, vazio e sem leitor
 
-O comando de shell `a | b` liga a **saída** do programa `a` à **entrada** do programa `b`. Duas crianças e um pipe:
-
-```c
-int p[2]; pipe(p);
-pid_t a = fork();
-if (a == 0) { dup2(p[1], 1); close(p[0]); close(p[1]);          // A: seu stdout vira a ponta de escrita
-              execlp("printf", "printf", "um\\ndois\\ntres\\nquatro\\n", NULL); _exit(127); }
-pid_t b = fork();
-if (b == 0) { dup2(p[0], 0); close(p[0]); close(p[1]);          // B: seu stdin vira a ponta de leitura
-              execlp("wc", "wc", "-l", NULL); _exit(127); }
-close(p[0]); close(p[1]);                                        // o PAI fecha as suas cópias
-waitpid(a, NULL, 0); waitpid(b, NULL, 0);
-```
-
-Medido: o `wc -l` imprimiu **`4`** (as 4 linhas do `printf`). Repare que o **pai fecha** as duas pontas: se não fechasse, o `wc` nunca veria o `EOF` (regra da seção 2.1).
-
-## 3.4 FIFO: pipe com nome
-
-O pipe comum só existe entre **processos aparentados** (porque os descritores vêm por herança do `fork`). Para processos **independentes**, existe o ***FIFO*** (*named pipe*): um pipe que **aparece como um arquivo** no sistema:
-
-```bash
-$ mkfifo /tmp/fila              # cria (no C: mkfifo("/tmp/fila", 0644))
-$ echo "via fifo" > /tmp/fila & # um processo escreve
-$ cat /tmp/fila                 # outro lê → "via fifo"
-$ ls -l /tmp/fila               # a primeira letra é 'p': prw-r--r--
-```
-
-Medido: o texto passou e a listagem começou com **`p`** (tipo "pipe"). Dali em diante, `open`/`read`/`write` funcionam normalmente.
-
----
-
-# 🔌 4. Sockets: o canal geral (e o caminho para a rede)
-
-> 💡 ***Socket*** ("tomada"): uma **ponta de comunicação**, identificada por um **descritor de arquivo**. Dois sockets conectados formam um canal de **mão dupla**: cada lado lê e escreve. Pode ligar processos na **mesma máquina** ou em **máquinas diferentes** através da rede ([[Socket]]).
-
-```c
-#include <sys/socket.h>
-int socket(int dominio, int tipo, int protocolo);
-```
-
-| Escolha | Opções comuns | Significado |
-|---|---|---|
-| **domínio** | `AF_INET` / `AF_INET6` / `AF_UNIX` | rede IPv4 / rede IPv6 / **local** (arquivo, sem rede) |
-| **tipo** | **`SOCK_STREAM`** / `SOCK_DGRAM` | fluxo confiável e ordenado (**TCP**) / datagramas soltos (**UDP**) |
-
-Esta nota usa **`AF_INET` + `SOCK_STREAM`** (TCP/IPv4), o caso mais comum ([[TCP-IP]]). O TCP garante que os bytes chegam **todos, em ordem e sem duplicar**; em troca, exige **estabelecer uma conexão** primeiro.
-
-## 4.1 Os endereços: IP, porta e a *endianness*
-
-Um endereço de socket é um **IP + porta**: o IP identifica a **máquina**, a porta identifica **qual programa** nela ([[Fundamentos do Modelo OSI]]). `127.0.0.1` (***loopback***) é o endereço da **própria máquina**: perfeito para testes.
-
-Em C, o endereço IPv4 mora numa `struct sockaddr_in` ([[Structs em C]]):
-
-```c
-struct sockaddr_in a;
-memset(&a, 0, sizeof a);                          // zera tudo
-a.sin_family      = AF_INET;                      // IPv4
-a.sin_addr.s_addr = htonl(INADDR_LOOPBACK);       // 127.0.0.1
-a.sin_port        = htons(8080);                  // porta 8080
-```
-
-Os `htons`/`htonl` ("*host to network short/long*") convertem a ordem dos bytes. A rede usa ***big-endian*** (byte mais significativo primeiro), mas o seu processador (x86) é ***little-endian*** ([[Unions em C]], [[Operações com Bits em C]]). Medido:
-
-```
-porta 8080 na memória (little-endian): 90 1F
-depois de htons(8080):                 1F 90      ← ordem de rede
-htonl(0x12345678) = 0x78563412
-```
-
-Esquecer o `htons` na porta faz o programa abrir **outra porta** (`8080` viraria `36895`).
-
----
-
-# 🖥️ 5. Um servidor e um cliente TCP, passo a passo
-
-Um **servidor** espera conexões; um **cliente** as inicia. Os passos de cada lado:
-
-```
-   SERVIDOR                                  CLIENTE
-   socket()    cria o socket                 socket()    cria o socket
-   bind()      "reserva" IP + porta                  │
-   listen()    "estou aceitando conexões"            │
-   accept() ◄──────────── conexão ───────────  connect()  liga ao servidor
-      │                                              │
-   recv() ◄──────────── dados ───────────────  send()
-   send() ─────────────── dados ──────────────► recv()
-   close()                                       close()
-```
-
-## 5.1 O servidor
-
-```c
-int srv = socket(AF_INET, SOCK_STREAM, 0);                   // ① cria
-int on = 1; setsockopt(srv, SOL_SOCKET, SO_REUSEADDR, &on, sizeof on);   // ② permite reusar a porta logo
-struct sockaddr_in a = {0};
-a.sin_family = AF_INET; a.sin_addr.s_addr = htonl(INADDR_LOOPBACK); a.sin_port = 0;
-bind(srv, (struct sockaddr *)&a, sizeof a);                  // ③ reserva IP + porta (porta 0: o kernel escolhe)
-socklen_t len = sizeof a; getsockname(srv, (struct sockaddr *)&a, &len);   // ④ descobre qual porta foi dada
-listen(srv, 5);                                              // ⑤ fila de até 5 conexões pendentes
-int cli = accept(srv, NULL, NULL);                           // ⑥ BLOQUEIA até alguém conectar; devolve um NOVO socket
-char buf[64]; ssize_t n = recv(cli, buf, sizeof buf - 1, 0); // ⑦ lê o que o cliente enviou
-buf[n] = '\0';
-/* ...processa... */
-send(cli, buf, n, 0);                                        // ⑧ responde
-close(cli); close(srv);
-```
-
-Detalhes importantes:
-
-- **Dois sockets no servidor:** `srv` é o **"ouvinte"** (só aceita conexões); `accept` devolve **outro** socket (`cli`), **dedicado** àquele cliente. Assim o servidor continua podendo aceitar mais gente com o `srv`.
-- **Porta `0`:** pede ao kernel "escolha qualquer porta livre"; `getsockname` revela qual. Portas abaixo de 1024 exigem privilégio de administrador.
-- **`SO_REUSEADDR`:** sem ele, reiniciar o servidor logo depois de fechá-lo pode falhar com "Address already in use".
-
-## 5.2 O cliente
-
-```c
-int c = socket(AF_INET, SOCK_STREAM, 0);
-struct sockaddr_in d = {0};
-d.sin_family = AF_INET; d.sin_port = htons(porta);
-inet_pton(AF_INET, "127.0.0.1", &d.sin_addr);                // texto "127.0.0.1" → binário
-connect(c, (struct sockaddr *)&d, sizeof d);                 // liga ao servidor (a "discagem")
-send(c, "ola servidor", 12, 0);
-char resp[64]; ssize_t n = recv(c, resp, sizeof resp - 1, 0); resp[n] = '\0';
-close(c);
-```
-
-## 5.3 O teste completo (servidor e cliente no mesmo programa)
-
-Rodamos os dois no mesmo programa, com um `fork` (o filho faz de cliente, o pai de servidor). Saída medida:
-
-```
-servidor ouvindo em 127.0.0.1 (porta > 1024: 1)
-[servidor] recebeu 12 bytes: 'ola servidor'
-[cliente] resposta: 'OLA SERVIDOR'
-```
-
-O servidor recebeu os 12 bytes, converteu para **maiúsculas** (`toupper`, [[Strings em C]]) e devolveu; o cliente imprimiu a resposta. Foi uma conversa TCP **real**, passando pelo kernel, só que dentro da mesma máquina (`127.0.0.1`).
-
-## 5.4 O TCP também é um fluxo de bytes
-
-Como no pipe, o TCP **não preserva fronteiras de mensagens**: um `send` de 100 bytes pode chegar em **dois** `recv` (ou dois `send` chegarem em um). E tanto `send` quanto `recv` podem transferir **menos** do que o pedido. Programas de rede reais **repetem** as chamadas até completar e usam um **protocolo** para marcar mensagens (um tamanho no começo, ou um delimitador, como o `\r\n` do HTTP). `recv` devolvendo `0` significa que o outro lado **fechou** a conexão.
-
----
-
-# 🌐 6. Do exemplo ao mundo real
-
-| Necessidade | O que se faz |
+| Situação | O que acontece |
 |---|---|
-| Atender **vários clientes** ao mesmo tempo | um `fork` ou uma **thread** por conexão ([[Processos em C]], [[Threads em C (pthreads)]]) ou `poll`/`epoll` (um laço que vigia muitos sockets: [[Servidores Single Threaded, Multi Threaded e Orientado a eventos]]) |
-| Achar o IP de um nome (`exemplo.com`) | `getaddrinfo` (consulta de DNS) |
-| Falar com um servidor web | enviar texto HTTP (`GET / HTTP/1.1\r\n...`) por um socket TCP: HTTP é só texto sobre TCP |
-| Comunicar **dentro** da máquina, sem rede | `AF_UNIX`: mais rápido, usa um arquivo como endereço |
-| Proteger a conexão | camada TLS por cima (OpenSSL) |
-| O socket quebrou no meio | `send`/`recv` devolvem `-1` (`ECONNRESET`, `EPIPE`) e `SIGPIPE` ([[Sinais em C]]) |
-
-Como tudo é **descritor de arquivo**, as ferramentas de [[Chamadas de Sistema em C]] (`strace`, `dup2`, `close`) funcionam com sockets também. E o mesmo conceito vive em outras linguagens (o pacote `net` do Go, [[Sockets e o Pacote net]]; o servidor Nginx, [[Socket]]).
+| ler de um pipe vazio | o `read` espera |
+| escrever num pipe cheio (64 KiB no Linux) | o `write` espera alguém ler |
+| ler sem ninguém para escrever | `read` devolve `0` |
+| escrever sem ninguém para ler | o programa morre com `SIGPIPE` ([[Sinais em C]]) |
 
 ---
 
-# 🧯 7. Erros comuns
+# 🔗 3. Ligar programas: o `|` do shell
+
+## 3.1 Capturar a saída de um programa
+
+Junta três peças: `pipe`, `dup2` ([[Chamadas de Sistema em C]]) e `exec` ([[Processos em C]]).
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+int main(void) {
+    int fd[2];
+    if (pipe(fd) == -1) { perror("pipe"); return 1; }
+
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
+
+    if (pid == 0) {
+        dup2(fd[1], 1);                       // ① a saída padrão vira o pipe
+        close(fd[0]);                         // ② as pontas originais não servem mais
+        close(fd[1]);
+        execlp("ls", "ls", "-1", "pasta", (char *)NULL);   // ③ escreve no 1
+        perror("ls");
+        _exit(127);
+    }
+
+    close(fd[1]);                             // ④ o pai só lê
+    char buf[256];
+    ssize_t n;
+    while ((n = read(fd[0], buf, sizeof buf)) > 0)
+        printf("capturei %zd bytes:\n%.*s", n, (int)n, buf);
+    close(fd[0]);
+    waitpid(pid, NULL, 0);
+    return 0;
+}
+```
+
+- **①** O descritor 1 do filho passa a ser a entrada do cano.
+- **②** Como o 1 já aponta para o pipe, os originais podem ser fechados.
+- **③** O `ls` escreve no 1, como sempre, e o texto cai no cano.
+- **④** O pai fecha a escrita, senão o `read` nunca devolveria `0`.
+
+```
+capturei 12 bytes:
+a.txt
+b.txt
+```
+
+## 3.2 `ls | wc -l`
+
+Agora são **dois** filhos. A saída do primeiro é a entrada do segundo:
+
+```
+ls  ── escreve no 1 ──►  ═══ cano ═══  ── lê do 0 ──►  wc -l
+```
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
+
+int main(void) {
+    int fd[2];
+    if (pipe(fd) == -1) { perror("pipe"); return 1; }
+
+    pid_t a = fork();
+    if (a == 0) {                             // 1º filho: o "ls"
+        dup2(fd[1], 1);                       // a SAÍDA dele é o pipe
+        close(fd[0]);
+        close(fd[1]);
+        execlp("ls", "ls", "-1", "pasta", (char *)NULL);
+        _exit(127);
+    }
+
+    pid_t b = fork();
+    if (b == 0) {                             // 2º filho: o "wc"
+        dup2(fd[0], 0);                       // a ENTRADA dele é o pipe
+        close(fd[0]);
+        close(fd[1]);
+        execlp("wc", "wc", "-l", (char *)NULL);
+        _exit(127);
+    }
+
+    close(fd[0]);                             // o pai não usa o pipe
+    close(fd[1]);
+    waitpid(a, NULL, 0);
+    waitpid(b, NULL, 0);
+    return 0;
+}
+```
+
+```
+2
+```
+
+O `wc -l` contou as 2 linhas que o `ls` escreveu. Repare que o **pai** também fecha as duas pontas. Se deixasse a de escrita aberta, o `wc` nunca saberia que acabou.
+
+## 3.3 `popen`: o atalho
+
+| Função | O que faz | Sintaxe | Retorna |
+|---|---|---|---|
+| **`popen`** | roda um comando e abre um cano com ele | `FILE *p = popen("ls", "r");` | um `FILE *`, ou `NULL` |
+| **`pclose`** | fecha e espera o comando terminar | `pclose(p);` | como o comando terminou, ou `-1` |
+
+```c
+#include <stdio.h>
+
+int main(void) {
+    FILE *p = popen("ls -1 pasta", "r");      // "r": vou ler a saída do comando
+    if (p == NULL) { perror("popen"); return 1; }
+
+    char linha[128];
+    while (fgets(linha, sizeof linha, p) != NULL)
+        printf("li: %s", linha);
+
+    pclose(p);                                // espera o comando terminar
+    return 0;
+}
+```
+
+```
+li: a.txt
+li: b.txt
+```
+
+O comando passa por um shell. Nunca monte o texto com algo digitado pelo usuário ([[stdlib e Utilitários em C]]).
+
+## 3.4 FIFO: um pipe com nome
+
+O pipe comum precisa ser herdado pelo `fork`. O **FIFO** aparece como um arquivo, e qualquer processo pode abri-lo. No terminal:
+
+```
+$ mkfifo fila
+$ echo "via fifo" > fila &        ← um processo escreve
+$ cat fila                        ← outro lê
+via fifo
+```
+
+Em C, crie com `mkfifo("fila", 0644)` (de `<sys/stat.h>`) e use `open`, `read` e `write` normalmente.
+
+---
+
+# 🔌 4. Sockets: conversar pela rede
+
+> 💡 ***Socket*:** uma ponta de uma conexão. Funciona como um telefone: os dois lados falam e escutam ([[Socket]]).
+
+Quem espera ligações é o **servidor**; quem liga é o **cliente** ([[Redes Ponto a Ponto e Cliente Servidor]]).
+
+| Função | Quem usa | O que faz | Sintaxe | Retorna |
+|---|---|---|---|---|
+| **`socket`** | os dois | cria o telefone | `int s = socket(AF_INET, SOCK_STREAM, 0);` | um fd, ou `-1` |
+| **`bind`** | servidor | escolhe o número (IP e porta) | `bind(s, (struct sockaddr *)&end, sizeof end);` | `0`, ou `-1` |
+| **`listen`** | servidor | passa a aceitar ligações | `listen(s, 5);` | `0`, ou `-1` |
+| **`accept`** | servidor | espera e atende uma | `int c = accept(s, NULL, NULL);` | um **novo** fd, ou `-1` |
+| **`connect`** | cliente | faz a ligação | `connect(s, (struct sockaddr *)&end, sizeof end);` | `0`, ou `-1` |
+| **`send`** | os dois | envia bytes | `send(s, buf, n, 0);` | bytes enviados, ou `-1` |
+| **`recv`** | os dois | recebe bytes | `recv(s, buf, sizeof buf, 0);` | bytes recebidos, `0` = o outro fechou, `-1` = erro |
+
+`AF_INET` significa IPv4, e `SOCK_STREAM`, TCP: os bytes chegam todos e em ordem ([[TCP-IP]]). `send` e `recv` são `write` e `read` com um argumento a mais, para opções (`0` = nenhuma).
+
+## 4.1 O endereço
+
+Um endereço é **IP + porta**. O IP diz qual máquina, e a porta, qual programa dentro dela. `127.0.0.1` é sempre a **própria máquina**, ótimo para testar.
+
+Em C ele fica numa struct ([[Structs em C]]) com três campos:
+
+```c
+struct sockaddr_in end = {0};
+end.sin_family = AF_INET;                        // IPv4
+end.sin_port = htons(8080);                      // porta
+inet_pton(AF_INET, "127.0.0.1", &end.sin_addr);  // IP, a partir do texto
+```
+
+**O que é `htons`?** A rede guarda os números com os bytes na ordem inversa à do seu processador (*endianness*: [[Unions em C]]). O `htons` faz a troca. Sem ele, a porta `8080` seria entendida como `36895`.
+
+| Função | Para | Sintaxe |
+|---|---|---|
+| `htons` | números de 16 bits (porta) | `htons(8080)` |
+| `htonl` | números de 32 bits (IP) | `htonl(INADDR_LOOPBACK)` |
+| `inet_pton` | IP em texto | `inet_pton(AF_INET, "127.0.0.1", &end.sin_addr)` |
+
+---
+
+# 🖥️ 5. Um servidor e um cliente completos
+
+São **dois programas**. O cliente envia um texto, e o servidor devolve em maiúsculas.
+
+```
+SERVIDOR                                   CLIENTE
+socket                                     socket
+bind     (porta 8080)
+listen
+accept   ◄────────── liga ──────────────   connect
+recv     ◄────── "ola servidor" ────────   send
+send     ─────── "OLA SERVIDOR" ───────►   recv
+close                                      close
+```
+
+## 5.1 `servidor.c`
+
+```c
+#include <stdio.h>
+#include <ctype.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+
+int main(void) {
+    int ouvinte = socket(AF_INET, SOCK_STREAM, 0);               // ①
+    if (ouvinte == -1) { perror("socket"); return 1; }
+
+    int sim = 1;                                                 // ②
+    setsockopt(ouvinte, SOL_SOCKET, SO_REUSEADDR, &sim, sizeof sim);
+
+    struct sockaddr_in end = {0};                                // ③
+    end.sin_family = AF_INET;
+    end.sin_port = htons(8080);
+    end.sin_addr.s_addr = htonl(INADDR_LOOPBACK);                //    127.0.0.1
+
+    if (bind(ouvinte, (struct sockaddr *)&end, sizeof end) == -1) {   // ④
+        perror("bind");
+        return 1;
+    }
+    if (listen(ouvinte, 5) == -1) { perror("listen"); return 1; }     // ⑤
+    printf("[servidor] esperando na porta 8080\n");
+    fflush(stdout);
+
+    int cliente = accept(ouvinte, NULL, NULL);                   // ⑥
+    if (cliente == -1) { perror("accept"); return 1; }
+
+    char buf[128];
+    ssize_t n = recv(cliente, buf, sizeof buf, 0);               // ⑦
+    if (n > 0) {
+        printf("[servidor] recebi: %.*s\n", (int)n, buf);
+        for (ssize_t i = 0; i < n; i++)
+            buf[i] = (char)toupper((unsigned char)buf[i]);
+        send(cliente, buf, n, 0);                                // ⑧
+    }
+
+    close(cliente);                                              // ⑨
+    close(ouvinte);
+    return 0;
+}
+```
+
+- **①** Cria o socket que vai escutar.
+- **②** Permite reabrir a porta logo após fechar o programa. Sem isso, reiniciar pode dar *Address already in use*.
+- **③** Monta o endereço. `INADDR_LOOPBACK` é o `127.0.0.1` já em número.
+- **④** Associa o socket ao endereço. O `(struct sockaddr *)` é exigido porque o `bind` serve para vários tipos de endereço.
+- **⑤** Começa a escutar, com até 5 clientes na fila.
+- **⑥** Fica **parado** até alguém conectar e devolve um **socket novo**, só para aquele cliente. O `ouvinte` continua livre para atender outros.
+- **⑦** Espera e recebe os dados.
+- **⑧** Devolve o texto convertido.
+- **⑨** Fecha os dois.
+
+## 5.2 `cliente.c`
+
+```c
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+
+int main(void) {
+    int s = socket(AF_INET, SOCK_STREAM, 0);                     // ①
+    if (s == -1) { perror("socket"); return 1; }
+
+    struct sockaddr_in end = {0};                                // ②
+    end.sin_family = AF_INET;
+    end.sin_port = htons(8080);
+    inet_pton(AF_INET, "127.0.0.1", &end.sin_addr);
+
+    if (connect(s, (struct sockaddr *)&end, sizeof end) == -1) { // ③
+        perror("connect");
+        return 1;
+    }
+
+    const char *msg = "ola servidor";
+    send(s, msg, strlen(msg), 0);                                // ④
+
+    char buf[128];
+    ssize_t n = recv(s, buf, sizeof buf, 0);                     // ⑤
+    if (n > 0) printf("[cliente] resposta: %.*s\n", (int)n, buf);
+
+    close(s);                                                    // ⑥
+    return 0;
+}
+```
+
+- **①** e **②** Cria o socket e monta o endereço do servidor.
+- **③** Conecta. Se não houver servidor nessa porta, falha com *Connection refused*.
+- **④** Envia, **⑤** espera a resposta e **⑥** fecha.
+
+O cliente não usa `bind`: o sistema escolhe uma porta livre para ele.
+
+## 5.3 Rodando
+
+Use dois terminais, com o servidor primeiro:
+
+```
+gcc -Wall servidor.c -o servidor
+gcc -Wall cliente.c -o cliente
+```
+
+```
+terminal 1                               terminal 2
+$ ./servidor
+[servidor] esperando na porta 8080
+                                         $ ./cliente
+[servidor] recebi: ola servidor
+                                         [cliente] resposta: OLA SERVIDOR
+```
+
+## 5.4 Do exemplo para um servidor de verdade
+
+- **TCP também é um fluxo de bytes**, como o pipe: um `send` pode chegar em vários `recv`. Programas reais repetem o `recv` e marcam o fim de cada mensagem. No HTTP, por exemplo, uma linha em branco marca o fim do cabeçalho.
+- **Vários clientes**: coloque o `accept` num laço e atenda cada um em um processo ou thread, ou use um laço de eventos ([[Servidores Single Threaded, Multi Threaded e Orientado a eventos]]).
+- **Nomes em vez de IP** (`exemplo.com`): a função `getaddrinfo` descobre o endereço.
+- **Aceitar outras máquinas**: use `INADDR_ANY` no lugar de `INADDR_LOOPBACK`.
+
+---
+
+# 🧯 6. Erros comuns
 
 | Erro | Efeito | Correção |
 |---|---|---|
-| Criar o `pipe` **depois** do `fork` | cada processo tem um pipe diferente | `pipe` **antes** do `fork` |
-| Não fechar as pontas não usadas | o leitor **nunca** vê `EOF` (trava) | cada processo fecha o que não usa |
-| Tratar o pipe/`recv` como mensagens | dados emendados ou cortados | definir um **protocolo** (tamanho ou delimitador) |
-| Supor que `read`/`write`/`send`/`recv` transferem tudo | dados faltando | repetir com o que sobrou |
-| Escrever em pipe/socket sem leitor | `SIGPIPE` mata o programa | `signal(SIGPIPE, SIG_IGN)` e conferir `EPIPE` |
-| Esquecer `htons`/`htonl` | porta/endereço errados | converter sempre para a ordem de rede |
-| Não zerar a `sockaddr_in` (`memset`) | lixo nos campos extras | `memset(&a, 0, sizeof a)` |
-| Não conferir o retorno de `bind`/`listen`/`connect` | falha silenciosa | `if (... < 0) { perror(...); }` |
-| "Address already in use" ao reiniciar | porta ainda reservada | `SO_REUSEADDR` |
-| Usar `popen`/`system` com texto do usuário | injeção de comandos | `fork` + `exec` com argumentos separados |
-| Esquecer o `dup2` + fechar os originais | o pipe não desvia a saída/trava | `dup2(p[1], 1); close(p[0]); close(p[1]);` |
-| Usar um buffer de `recv` como string | falta o `'\0'` | `buf[n] = '\0'` (e reservar `- 1`) |
+| Criar o pipe **depois** do `fork` | cada processo tem o seu cano | `pipe` antes do `fork` |
+| Não fechar a ponta de escrita | o leitor espera para sempre | cada um fecha o que não usa, o pai também |
+| Tratar cada `read` ou `recv` como uma mensagem | textos emendados ou cortados | marcar o fim de cada mensagem |
+| Usar o buffer como string | falta o `'\0'` | `%.*s`, ou `buf[n] = '\0'` |
+| Esquecer o `htons` | a porta aberta é outra | `htons(porta)` |
+| *Address already in use* | a porta ainda está reservada | `SO_REUSEADDR` |
+| *Connection refused* | não há servidor nessa porta | iniciar o servidor antes |
+| Usar o `ouvinte` no `recv` | erro | usar o socket devolvido pelo `accept` |
+| Programa morre ao enviar | o outro lado fechou (`SIGPIPE`) | `signal(SIGPIPE, SIG_IGN);` |
 
 ---
 
 # ✅ Resumo do Conceito
 
-- Processos têm memória **separada**: para conversar usam **IPC**; `pipe`, FIFO e `socket` são **descritores de arquivo**, então `read`/`write`/`close` funcionam neles
-- **`pipe(fd)`**: `fd[0]` é a ponta de **leitura**, `fd[1]` a de **escrita** (mão única, **dentro do kernel**); crie **antes do `fork`**; cada processo **fecha a ponta que não usa**
-- O `read` só devolve **`0` (EOF)** quando **todas** as pontas de escrita foram fechadas (por isso se fecha), e **bloqueia** enquanto o pipe está vazio
-- Pipe é **fluxo de bytes**: 3 escritas (4+7+9) chegaram como leituras de **16 + 4** (fronteiras **não** preservadas); capacidade de **64 KiB** (medido), depois o `write` bloqueia
-- **Pipe + `dup2` + `exec`** = o `|` do shell: `dup2(p[1], 1)` no produtor, `dup2(p[0], 0)` no consumidor, e o pai **fecha as duas pontas**; medido: `printf ... | wc -l` → `4`; **`popen`** é o atalho (e também passa por um shell)
-- **FIFO** (`mkfifo`) = pipe com **nome**, para processos sem parentesco (tipo `p` no `ls -l`)
-- **Socket** = ponta de comunicação de **mão dupla**, local ou pela rede; `AF_INET` + **`SOCK_STREAM`** = **TCP** (confiável e ordenado); endereço = IP + porta; `127.0.0.1` é a própria máquina
-- **Servidor:** `socket` → `bind` → `listen` → **`accept`** (devolve um **novo** socket por cliente) → `recv`/`send` → `close`; **cliente:** `socket` → `connect` → `send`/`recv` → `close`; porta `0` deixa o kernel escolher (`getsockname`)
-- **`htons`/`htonl`**: a rede é *big-endian*, o x86 *little-endian* (porta 8080: `90 1F` → `1F 90`); `recv` devolve `0` quando o outro lado fecha; TCP também é **fluxo de bytes**: defina um protocolo para delimitar mensagens
+- **Pipe**: cano de mão única; `fd[0]` lê, `fd[1]` escreve; crie **antes do `fork`** e feche as pontas que não usa
+- `read` devolve **`0`** só quando **todas** as pontas de escrita foram fechadas
+- Pipe e TCP são **fluxos de bytes**: não separam mensagens
+- **`|` do shell** = `pipe` + `dup2` + `exec`; **`popen`** é o atalho; **FIFO** é um pipe com nome
+- **Socket**: conexão de mão dupla, na mesma máquina ou pela rede; endereço = IP + porta
+- **Servidor:** `socket` → `bind` → `listen` → `accept` → `recv`/`send` → `close`
+- **Cliente:** `socket` → `connect` → `send`/`recv` → `close`
+- **`accept`** devolve um socket **novo** para cada cliente
+- **`htons`** ajusta a ordem dos bytes da porta
 
 ---
 
 # 🔗 Conexões com outras anotações
 
-- [[Chamadas de Sistema em C]] — descritores, `read`/`write`/`close` e `dup2` que sustentam pipes e sockets
-- [[Processos em C]] — `fork` + `exec` + `wait` e a memória separada que motiva o IPC
-- [[Sinais em C]] — `SIGPIPE` e `EPIPE` ao escrever sem leitor
-- [[Threads em C (pthreads)]] — atender várias conexões, comunicando por memória compartilhada
+- [[Chamadas de Sistema em C]] — descritores, `read`, `write` e `dup2`
+- [[Processos em C]] — `fork`, `exec` e a memória separada
+- [[Sinais em C]] — o `SIGPIPE`
+- [[Threads em C (pthreads)]] — atender vários clientes
 - [[Socket]] e [[Sockets e o Pacote net]] — o mesmo conceito no Nginx e em Go
-- [[TCP-IP]], [[Fundamentos do Modelo OSI]] e [[Redes Ponto a Ponto e Cliente Servidor]] — a teoria de redes por trás do TCP e do modelo cliente-servidor
+- [[TCP-IP]], [[Fundamentos do Modelo OSI]] e [[Redes Ponto a Ponto e Cliente Servidor]] — a teoria de redes
 - [[Servidores Single Threaded, Multi Threaded e Orientado a eventos]] — arquiteturas de servidor
-- [[Troca de Mensagens]], [[Arquivos Mapeados em Memória]] e [[Páginas Compartilhadas]] — outros mecanismos de IPC e comunicação
-- [[Interpretador de Comandos Shell]] — o `|` e `>` implementados com `pipe` e `dup2`
-- [[Operações com Bits em C]] e [[Unions em C]] — *endianness* e a ordem dos bytes na rede
+- [[Troca de Mensagens]], [[Arquivos Mapeados em Memória]] e [[Páginas Compartilhadas]] — outras formas de comunicação
+- [[Interpretador de Comandos Shell]] — o `|` e o `>`
+- [[Unions em C]] e [[Operações com Bits em C]] — a ordem dos bytes
 - [[Structs em C]] — a `struct sockaddr_in`
-- [[stdlib e Utilitários em C]] — `popen`/`system` e a injeção de comandos
-- [[Tratamento de Erros em C]] — `-1`, `errno` e o padrão de limpeza
+- [[stdlib e Utilitários em C]] — `system` e a injeção de comandos
+- [[Tratamento de Erros em C]] — `-1` e `errno`

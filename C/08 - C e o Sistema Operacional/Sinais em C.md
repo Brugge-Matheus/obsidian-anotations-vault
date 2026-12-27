@@ -9,219 +9,309 @@ source: "POSIX.1-2017 (signal.h, sigaction, kill, raise, alarm); páginas man si
 
 📚 **Referência:** `man 7 signal`, `man 2 sigaction`, `man 7 signal-safety`, POSIX.1-2017 e experimentos reais com `gcc` 13.3 em Linux x86-64 | Anterior: [[Threads em C (pthreads)]] | Próxima: [[Pipes e Sockets em C]] | Os sinais complementam [[Processos em C]]
 
-> 🧭 **Como ler esta nota:** um ***sinal*** é um **aviso curto** que o sistema operacional (ou outro processo) manda a um processo, **sem que ele esteja esperando**: "o usuário apertou Ctrl+C", "você acessou memória inválida", "alguém pediu para você encerrar". A seção 1 apresenta os sinais mais comuns; a 2 mostra como **enviar**; a 3, como **tratar** (`sigaction`); a **4 explica as regras rígidas** do código que roda dentro de um tratador (o maior foco de bugs); a 5, o padrão de **encerramento limpo**; a 6, o que **não** dá para capturar.
+> 🧭 **Como ler esta nota:** um sinal é um aviso que chega ao programa sem ele pedir, como o `Ctrl+C`. A seção 1 apresenta os sinais, a 2 mostra como enviar, a 3 como reagir, a 4 o que é proibido fazer na reação, a 5 o uso mais importante (encerrar com cuidado) e a 6 os casos especiais. Cada exemplo é um programa completo: salve como `teste.c` e rode com `gcc -Wall teste.c -o teste && ./teste`.
 
 ---
 
 # 🔔 1. O que é um sinal
 
-> 💡 **Sinal (*signal*):** uma **notificação assíncrona** enviada a um processo, identificada por um **número** e um **nome** (`SIGINT`, `SIGTERM`...). "Assíncrona" significa que chega **a qualquer momento**, interrompendo o que o programa estava fazendo.
+> 💡 **Sinal:** um aviso curto enviado a um processo. Ele leva só um **número**, sem dados, e pode chegar a **qualquer momento**.
 
-Analogia: você está cozinhando e **alguém toca a campainha**. Você para, atende, e depois **volta** ao ponto em que estava. O sinal é a campainha; o **tratador** (*handler*) é a função que atende.
+É a **campainha** tocando enquanto você cozinha: você para, atende e volta para o fogão. A função que "atende" se chama **tratador** (*handler*).
 
-## 1.1 De onde vêm
-
-| Origem | Exemplo |
-|---|---|
-| **O teclado** | `Ctrl+C` envia `SIGINT` ao programa em primeiro plano |
-| **O kernel**, por uma falha | acessar ponteiro `NULL` → `SIGSEGV`; divisão inteira por zero → `SIGFPE` |
-| **Outro processo** (ou o shell) | `kill -TERM 1234` no terminal, ou a função `kill()` em C |
-| **O próprio programa** | `raise(sig)`, `abort()` (→ `SIGABRT`), `alarm(n)` (→ `SIGALRM`) |
-| **Um filho que terminou** | o pai recebe `SIGCHLD` ([[Processos em C]]) |
-
-## 1.2 Os sinais mais usados
-
-Números do Linux x86-64 (os valores **medidos** estão confirmados; **use sempre os nomes**, os números variam entre sistemas):
-
-| Sinal | Nº | Quando ocorre | Ação padrão |
+| Sinal | Nº | Quando chega | Se você não fizer nada |
 |---|---|---|---|
-| `SIGHUP` | 1 | terminal fechado | terminar |
-| **`SIGINT`** | 2 | `Ctrl+C` | terminar |
-| `SIGABRT` | 6 | `abort()` | terminar + *core dump* |
-| **`SIGKILL`** | 9 | `kill -9` | terminar (**não pode** ser capturado) |
-| `SIGUSR1` | 10 | livre para o programa usar | terminar |
-| **`SIGSEGV`** | 11 | acesso inválido à memória | terminar + *core dump* |
-| `SIGPIPE` | 13 | escrever em *pipe* sem leitor | terminar |
-| `SIGALRM` | 14 | `alarm()` venceu | terminar |
-| **`SIGTERM`** | 15 | pedido **educado** de encerramento (padrão do `kill`) | terminar |
-| `SIGCHLD` | 17 | um filho terminou | ignorar |
-| `SIGSTOP` | 19 | pausa o processo (**não pode** ser capturado) | parar |
+| **`SIGINT`** | 2 | `Ctrl+C` | o programa termina |
+| **`SIGTERM`** | 15 | alguém pede para encerrar (`kill <pid>`) | termina |
+| **`SIGKILL`** | 9 | alguém força o fim (`kill -9 <pid>`) | termina, **sem escolha** |
+| **`SIGSEGV`** | 11 | acesso inválido à memória | termina |
+| `SIGABRT` | 6 | o programa chamou `abort()` | termina |
+| `SIGALRM` | 14 | o alarme venceu | termina |
+| `SIGPIPE` | 13 | escreveu num *pipe* sem leitor | termina |
+| `SIGCHLD` | 17 | um filho terminou | nada |
+| `SIGUSR1` | 10 | livre, para o que você quiser | termina |
 
-A **ação padrão** é o que acontece se você não fizer nada: na maioria, o processo **morre**. Medido: o filho que fez `*p = 1` com `p = NULL` morreu com sinal `11` (`SIGSEGV`); e um programa que dá `raise(SIGINT)` sem tratador terminou com código `130` no shell (**128 + 2**: a convenção "morto pelo sinal N" é `128 + N`).
+Use sempre os **nomes**: os números mudam entre sistemas.
 
-Programas educados respondem a `SIGTERM`/`SIGINT` **terminando com limpeza** (fechando arquivos, gravando dados). É o que a seção 5 implementa.
+## As funções desta nota
 
----
+| Função | O que faz | Sintaxe | Retorna |
+|---|---|---|---|
+| **`kill`** | envia um sinal a um processo | `kill(pid, SIGTERM);` | `0`, ou `-1` |
+| **`raise`** | envia a si mesmo | `raise(SIGUSR1);` | `0`, ou outro valor se falhar |
+| **`alarm`** | agenda um `SIGALRM` | `alarm(5);` | segundos que faltavam do alarme anterior |
+| **`pause`** | dorme até chegar um sinal | `pause();` | `-1`, depois que um tratador rodou |
+| **`sigaction`** | define como reagir | `sigaction(SIGINT, &sa, NULL);` | `0`, ou `-1` |
+| **`signal`** | forma antiga e curta | `signal(SIGINT, SIG_IGN);` | a reação anterior, ou `SIG_ERR` |
 
-# 📤 2. Enviar sinais
-
-| Função | O que faz |
-|---|---|
-| `kill(pid, sinal)` | envia o sinal ao processo `pid` (apesar do nome, **não necessariamente mata**) |
-| `raise(sinal)` | envia ao **próprio** processo (equivale a `kill(getpid(), sinal)`) |
-| `alarm(segundos)` | agenda um `SIGALRM` para daqui a *n* segundos |
-| `pause()` | **dorme** até chegar um sinal |
-
-```c
-pid_t f = fork();
-if (f == 0) { pause(); _exit(0); }       // filho: dorme esperando um sinal
-usleep(100000); kill(f, SIGTERM);        // pai: manda SIGTERM
-int st; waitpid(f, &st, 0);
-// WIFSIGNALED(st) = 1, WTERMSIG(st) = 15   → o filho morreu pelo SIGTERM
-```
-
-Medido: o filho morreu pelo sinal **15**. No terminal, o equivalente é `kill -TERM <pid>` (ou só `kill <pid>`; `kill -9 <pid>` para `SIGKILL`).
+`alarm` e `pause` vêm de `<unistd.h>`; as outras, de `<signal.h>`.
 
 ---
 
-# 🪝 3. Tratar sinais: `sigaction`
+# 📤 2. Enviar um sinal
 
-Para mudar o que acontece ao receber um sinal, **instala-se um tratador**:
+Apesar do nome, `kill` não mata: **envia um sinal**. O processo só morre se essa for a reação dele.
 
 ```c
-#define _POSIX_C_SOURCE 200809L
+#include <stdio.h>
 #include <signal.h>
-
-struct sigaction sa;
-memset(&sa, 0, sizeof sa);              // ① zera a struct (evita lixo nos campos)
-sa.sa_handler = trata;                  // ② a função a chamar quando o sinal chegar
-sigemptyset(&sa.sa_mask);               // ③ não bloquear outros sinais durante o tratador
-sigaction(SIGUSR1, &sa, NULL);          // ④ instala: "para SIGUSR1, use 'trata'"
-```
-
-E o tratador é uma função **simples**, que recebe o número do sinal e **não devolve nada**:
-
-```c
-static volatile sig_atomic_t recebido = 0;
-static void trata(int sig) { recebido = sig; }       // só anota o que chegou
-```
-
-Teste medido:
-
-```c
-printf("antes: recebido=%d\n", recebido);   // 0
-raise(SIGUSR1);                             // o tratador roda "no meio" do programa
-printf("depois: recebido=%d\n", recebido);  // 10 (SIGUSR1)
-```
-
-O que aconteceu: o `raise` **interrompeu** o `main`, o kernel **chamou `trata(10)`**, e depois o `main` **retomou** logo após o `raise`, já com `recebido = 10`.
-
-## Os três "destinos" de um sinal
-
-| Configuração | Efeito |
-|---|---|
-| ação **padrão** (`SIG_DFL`) | o que o sistema define (geralmente terminar) |
-| **ignorar** (`SIG_IGN`) | o sinal é descartado: `signal(SIGTERM, SIG_IGN)` |
-| **tratador** próprio | sua função é chamada |
-
-Medido: um filho com `SIGTERM` ignorado **continuou vivo** depois de recebê-lo (`waitpid(WNOHANG)` devolveu `0`).
-
-## `sigaction` × `signal`
-
-Existe também a função antiga **`signal(sig, tratador)`**: mais curta, mas o seu comportamento **varia entre sistemas** (o tratador pode ser desinstalado após a 1ª vez, chamadas de sistema podem ser interrompidas ou reiniciadas). Prefira **`sigaction`**, que é **portável e previsível**. Reserve `signal` para o caso simples `SIG_IGN`/`SIG_DFL`.
-
----
-
-# ⚠️ 4. O que pode (e o que não pode) estar dentro de um tratador
-
-Esta é a parte mais importante da nota. Como o sinal chega **a qualquer instante**, o tratador pode **interromper o programa no meio de qualquer coisa**, até no meio de um `printf` ou de um `malloc`. Se o tratador chamar essas mesmas funções, elas podem estar em **estado inconsistente** (travas ocupadas, estruturas pela metade) e o programa **trava ou corrompe**.
-
-> 💡 **Função *async-signal-safe*:** função que **é segura de chamar dentro de um tratador**. A lista é **curta** (`man 7 signal-safety`): `write`, `_exit`, `kill`, `getpid`, `sigaction`... e **não** inclui `printf`, `malloc`, `free`, `exit` nem quase nada da `stdio`.
-
-## 4.1 Duas regras
-
-1. **Dentro do tratador, só chame funções *async-signal-safe*.** Para escrever uma mensagem, use **`write`** ([[Chamadas de Sistema em C]]), e não `printf`:
-
-```c
-static void trata_write(int sig) {
-    (void)sig;
-    const char m[] = "[handler] recebi SIGUSR1 (usando write)\n";
-    write(1, m, sizeof m - 1);          // seguro; printf aqui seria perigoso
-}
-```
-
-2. **Para comunicar com o resto do programa, use só uma variável de tipo `volatile sig_atomic_t`.** O tratador **liga uma bandeira** (*flag*) e o programa principal **a consulta** e faz o trabalho de verdade:
-
-```c
-static volatile sig_atomic_t parar = 0;
-static void trata(int s) { (void)s; parar = 1; }
-```
-
-## 4.2 Por que `volatile`? (medido)
-
-O compilador **não sabe** que o tratador existe: para ele, o laço `while (!parar)` nunca altera `parar`, então pode **ler a variável uma vez só** e nunca mais ([[Campos de Bits e Máscaras em C]] explica `volatile`). Teste: um laço `while (!parar) voltas++;` e um `alarm(1)` que liga `parar`:
-
-| Compilação | Variável | Resultado |
-|---|---|---|
-| `-O0` | sem `volatile` | funciona: o laço parou após ~1 s (o compilador relê a variável) |
-| **`-O2`** | **sem `volatile`** | ❌ **loop infinito** (o `timeout` de 3 s teve de matar: código 124) |
-| `-O2` | **com** `volatile sig_atomic_t` | ✅ parou em ~1 s |
-
-O bug **só aparece com otimização**: mais uma vez, "funciona no `-O0`" não prova nada ([[O Compilador]]). `sig_atomic_t` é um tipo inteiro cuja leitura e escrita é **indivisível** (um sinal nunca pega o valor "pela metade").
-
----
-
-# 🛑 5. Encerramento limpo (o padrão que todo programa deve ter)
-
-Um serviço ou programa longo deve, ao receber `SIGTERM` ou `SIGINT`, **parar de forma organizada**, e não morrer no meio de uma gravação. O padrão junta tudo da seção 4:
-
-```c
-static volatile sig_atomic_t encerrar = 0;
-static void pede_para_parar(int sig) { (void)sig; encerrar = 1; }     // só liga a bandeira
+#include <unistd.h>
+#include <sys/wait.h>
 
 int main(void) {
-    struct sigaction sa; memset(&sa, 0, sizeof sa);
-    sa.sa_handler = pede_para_parar; sigemptyset(&sa.sa_mask);
-    sigaction(SIGTERM, &sa, NULL);                  // kill <pid>
-    sigaction(SIGINT,  &sa, NULL);                  // Ctrl+C
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
 
-    while (!encerrar) {                             // laço principal
-        /* ...trabalho de uma "rodada"... */
+    if (pid == 0) {
+        pause();                              // o filho dorme até chegar um sinal
+        _exit(0);
     }
-    /* aqui fora do tratador: PODE usar printf, fclose, free... */
-    printf("recebi pedido de parada; limpando e saindo\n");
+
+    sleep(1);
+    kill(pid, SIGTERM);                       // o pai pede que ele termine
+
+    int st;
+    waitpid(pid, &st, 0);
+    if (WIFSIGNALED(st))
+        printf("o filho morreu pelo sinal %d\n", WTERMSIG(st));
     return 0;
 }
 ```
 
-O truque: o **tratador faz o mínimo possível** (liga uma bandeira) e o **laço principal**, num momento **seguro** (entre uma rodada e outra), percebe a bandeira e faz a limpeza com **todas** as funções liberadas. Medido: um filho rodando esse laço recebeu `SIGTERM` do pai e terminou **normalmente** (`WIFEXITED = 1`, código `0`), e não "morto por sinal".
+O pai espera um segundo, para o filho já estar dormindo no `pause`, e envia o `SIGTERM`. Depois recolhe o filho e pergunta como ele terminou ([[Processos em C]], `WIFSIGNALED`):
 
-## O mesmo vale para `alarm`
-
-```c
-alarm(1);                       // daqui a 1 segundo o kernel envia SIGALRM
-while (!parar) voltas++;        // o tratador de SIGALRM liga 'parar'
-// medido: o laço parou após 1,001 s
+```
+o filho morreu pelo sinal 15
 ```
 
-É uma forma simples de **impor um limite de tempo** a uma tarefa.
+No terminal, o equivalente é `kill 1234`, que envia `SIGTERM` ao processo 1234.
 
 ---
 
-# 🚫 6. O que não dá para capturar, e o `SIGPIPE`
+# 🪝 3. Reagir a um sinal
 
-## `SIGKILL` e `SIGSTOP`
+Há três reações possíveis:
 
-Esses dois são a "palavra final" do sistema: **não podem ser capturados, ignorados nem bloqueados**. Medido: `sigaction(SIGKILL, ...)` devolveu **`-1`** (erro). E o filho que **ignorava** `SIGTERM` e continuava vivo foi encerrado por **`SIGKILL`** (`WTERMSIG = 9`).
+| Reação | Sintaxe | Efeito |
+|---|---|---|
+| **padrão** | `signal(SIGTERM, SIG_DFL);` | a da tabela da seção 1 |
+| **ignorar** | `signal(SIGTERM, SIG_IGN);` | o sinal é descartado |
+| **tratar** | `sigaction(SIGTERM, &sa, NULL);` | roda uma função sua |
 
-Daí a prática de administração: **primeiro** `SIGTERM` (pede educadamente, dá chance de limpar) e, se o processo não sair, **`SIGKILL`** (força, sem limpeza).
-
-## `SIGPIPE`
-
-Escrever num ***pipe*** (ou *socket*) cujo **leitor já fechou** mata o programa com `SIGPIPE` (medido: sinal `13`). Para o programa tratar o erro no próprio código, **ignore o sinal**; o `write` então devolve `-1` com `errno = EPIPE`:
+## 3.1 Tratar com `sigaction`
 
 ```c
-signal(SIGPIPE, SIG_IGN);
-ssize_t r = write(fd, "x", 1);      // medido: r = -1, errno = 32 (EPIPE: "Broken pipe")
+#include <stdio.h>
+#include <signal.h>
+
+static volatile sig_atomic_t recebido = 0;    // ① a "bandeira"
+
+static void trata(int sinal) {                // ② o tratador
+    recebido = sinal;
+}
+
+int main(void) {
+    struct sigaction sa = {0};                // ③ zera todos os campos
+    sa.sa_handler = trata;                    // ④ qual função chamar
+    if (sigaction(SIGUSR1, &sa, NULL) == -1) { perror("sigaction"); return 1; }   // ⑤
+
+    printf("antes:  %d\n", recebido);
+    raise(SIGUSR1);                           // ⑥ manda o sinal para si mesmo
+    printf("depois: %d\n", recebido);
+    return 0;
+}
 ```
 
-Programas de rede costumam fazer isso ([[Pipes e Sockets em C]]).
+- **①** Uma variável global que o tratador muda e o `main` lê. O tipo é explicado na seção 4.
+- **②** O tratador recebe o número do sinal e não devolve nada.
+- **③** `sigaction` é o nome da função **e** da struct que ela recebe. O `= {0}` zera os campos que não usamos.
+- **④** O campo `sa_handler` guarda a função a chamar ([[Funções e Ponteiros em C]]).
+- **⑤** Instala: "quando chegar `SIGUSR1`, chame `trata`". O `NULL` diz que não queremos saber a reação anterior.
+- **⑥** O sinal interrompe o `main`, o `trata` roda e o `main` continua da linha seguinte.
 
-## Sinais e outras partes do sistema
+```
+antes:  0
+depois: 10
+```
 
-- **Threads:** o sinal é entregue a **uma** thread qualquer do processo; combinar sinais e threads é delicado (o padrão é uma thread dedicada a esperar sinais, ou o uso da bandeira) ([[Threads em C (pthreads)]]).
-- **Chamadas interrompidas:** um sinal pode **interromper** uma chamada bloqueante (`read`, `sleep`), que devolve `-1` com `errno = EINTR` ([[Tratamento de Erros em C]]); código robusto **repete** a chamada.
-- **`fork`:** o filho **herda** os tratadores; `exec` os **restaura** ao padrão (os sinais **ignorados** continuam ignorados) ([[Processos em C]]).
+**`sigaction` ou `signal`?** Para um tratador seu, `sigaction`: a `signal` se comporta diferente em cada sistema. Para `SIG_IGN` e `SIG_DFL`, a `signal` serve bem.
+
+## 3.2 Ignorar, e o que não dá para ignorar
+
+```c
+#include <stdio.h>
+#include <signal.h>
+
+int main(void) {
+    signal(SIGTERM, SIG_IGN);                 // ignorar
+    raise(SIGTERM);
+    printf("ignorei o SIGTERM\n");
+
+    if (signal(SIGKILL, SIG_IGN) == SIG_ERR)  // tentar ignorar o SIGKILL
+        perror("SIGKILL");
+
+    fflush(stdout);
+    signal(SIGTERM, SIG_DFL);                 // volta ao padrão: terminar
+    raise(SIGTERM);
+    printf("nunca chega aqui\n");
+    return 0;
+}
+```
+
+```
+ignorei o SIGTERM
+SIGKILL: Invalid argument
+Terminated
+```
+
+O primeiro `SIGTERM` não fez nada. O **`SIGKILL`** não pode ser ignorado nem tratado, e o mesmo vale para o `SIGSTOP` (pausar): é a garantia de que sempre dá para parar um processo. Com a reação padrão de volta, o segundo `SIGTERM` encerrou o programa antes do último `printf`. O `Terminated` foi escrito pelo shell.
+
+Por isso, na prática, usa-se primeiro o `SIGTERM`, que dá chance de o programa se organizar, e só depois o `SIGKILL`.
+
+---
+
+# ⚠️ 4. O que pode dentro do tratador
+
+O sinal chega a qualquer momento, até **no meio de um `printf`**. Se o tratador chamar `printf` também, encontra o buffer pela metade, e o programa pode travar ou corromper dados. O mesmo vale para `malloc`, `free` e `exit`.
+
+| No tratador | Exemplos |
+|---|---|
+| ✅ **pode** | mudar uma variável `volatile sig_atomic_t`, chamar `write`, `_exit`, `kill` |
+| ❌ **não pode** | `printf`, `malloc`, `free`, `exit`, `fopen` e quase todo o resto |
+
+As permitidas são chamadas *async-signal-safe*, e a lista está em `man 7 signal-safety`.
+
+**A receita: o tratador só levanta uma bandeira, e o `main` faz o trabalho.**
+
+## 4.1 Por que `volatile sig_atomic_t`?
+
+```c
+#include <stdio.h>
+#include <signal.h>
+#include <unistd.h>
+
+static volatile sig_atomic_t acabou = 0;
+
+static void trata(int sinal) {
+    (void)sinal;                              // não usamos o número
+    acabou = 1;
+}
+
+int main(void) {
+    struct sigaction sa = {0};
+    sa.sa_handler = trata;
+    sigaction(SIGALRM, &sa, NULL);
+
+    alarm(1);                                 // SIGALRM daqui a 1 segundo
+    while (!acabou) { }                       // só sai quando o tratador rodar
+    printf("o tempo acabou\n");
+    return 0;
+}
+```
+
+O `alarm(1)` pede um `SIGALRM` para daqui a 1 segundo. O laço espera a bandeira mudar, e o programa imprime `o tempo acabou`.
+
+Trocando a declaração por `static int acabou = 0;`:
+
+| Compilado com | `static int` | `static volatile sig_atomic_t` |
+|---|---|---|
+| `gcc -O0` | funciona | funciona |
+| `gcc -O2` | **nunca termina** | funciona |
+
+O compilador vê um laço que não altera `acabou` e conclui que ela nunca muda. Ao otimizar, lê a variável uma vez só ([[O Compilador]]).
+
+- **`volatile`** obriga a reler a memória a cada volta.
+- **`sig_atomic_t`** é um inteiro que é lido e gravado de uma vez só, sem ficar pela metade.
+
+---
+
+# 🛑 5. O uso mais importante: encerrar com cuidado
+
+Um programa que roda por muito tempo não deve morrer no meio de uma gravação. Ele trata `SIGINT` e `SIGTERM` e sai quando for seguro:
+
+```c
+#include <stdio.h>
+#include <signal.h>
+#include <unistd.h>
+
+static volatile sig_atomic_t encerrar = 0;
+
+static void pede_parada(int sinal) {
+    (void)sinal;
+    encerrar = 1;                             // ① só levanta a bandeira
+}
+
+int main(void) {
+    struct sigaction sa = {0};
+    sa.sa_handler = pede_parada;
+    sigaction(SIGINT,  &sa, NULL);            // Ctrl+C
+    sigaction(SIGTERM, &sa, NULL);            // kill <pid>
+
+    printf("rodando, pid=%d (Ctrl+C para parar)\n", getpid());
+    fflush(stdout);
+
+    while (!encerrar) {                       // ② confere a cada volta
+        sleep(1);                             //    uma "rodada" de trabalho
+    }
+
+    printf("limpando e saindo\n");            // ③ aqui tudo é permitido
+    return 0;
+}
+```
+
+- **①** O tratador faz o mínimo.
+- **②** O laço confere a bandeira entre uma rodada e outra, num ponto seguro. O sinal também interrompe o `sleep`, então a saída é rápida.
+- **③** Fora do tratador não há restrição: pode fechar arquivos, liberar memória, imprimir.
+
+```
+rodando, pid=15899 (Ctrl+C para parar)
+limpando e saindo
+```
+
+O programa terminou com código `0`, ou seja, **sozinho**, e não morto pelo sinal.
+
+---
+
+# 🚫 6. Casos especiais
+
+## 6.1 `SIGPIPE`: escrever para ninguém
+
+Escrever num *pipe* ou conexão cujo leitor já fechou **mata o programa**. Programas de rede ignoram o sinal e tratam o erro no `write`:
+
+```c
+#include <stdio.h>
+#include <string.h>
+#include <errno.h>
+#include <signal.h>
+#include <unistd.h>
+
+int main(void) {
+    int fd[2];
+    if (pipe(fd) == -1) { perror("pipe"); return 1; }
+    close(fd[0]);                             // ninguém vai ler este pipe
+
+    signal(SIGPIPE, SIG_IGN);                 // sem esta linha, morreria no write
+    if (write(fd[1], "x", 1) == -1)
+        printf("errno=%d (%s)\n", errno, strerror(errno));
+    return 0;
+}
+```
+
+```
+errno=32 (Broken pipe)
+```
+
+Sem a linha do `signal`, o programa morreu em silêncio, com código `141` no shell (`128 + 13`).
+
+## 6.2 `EINTR`: a chamada foi interrompida
+
+Se um sinal chega enquanto o programa espera num `read`, ele pode devolver `-1` com `errno == EINTR`. Não é uma falha de verdade: basta repetir. Ou peça ao kernel que repita por você, acrescentando `sa.sa_flags = SA_RESTART;` antes do `sigaction`.
+
+## 6.3 Com `fork`, `exec` e threads
+
+- **`fork`**: o filho herda as reações do pai.
+- **`exec`**: os tratadores voltam ao padrão, porque as funções deixaram de existir; os sinais ignorados continuam ignorados.
+- **Threads**: um sinal enviado ao processo é atendido por **uma** thread qualquer ([[Threads em C (pthreads)]]).
 
 ---
 
@@ -229,43 +319,39 @@ Programas de rede costumam fazer isso ([[Pipes e Sockets em C]]).
 
 | Erro | Efeito | Correção |
 |---|---|---|
-| `printf`/`malloc`/`exit` dentro do tratador | travamentos raros e impossíveis de reproduzir | só `write`/`_exit` e a *flag* |
-| Variável do tratador **sem `volatile sig_atomic_t`** | laço infinito com `-O2` | `static volatile sig_atomic_t` |
-| Usar `signal()` esperando comportamento fixo | muda entre sistemas | `sigaction` |
-| Tratador longo e complexo | corrupção, *deadlock* | só ligar a *flag* e sair |
-| Esquecer o `fflush`/limpeza de que o `main` depende | perda de dados no `SIGTERM` | tratar e limpar no laço principal |
-| Tentar capturar `SIGKILL`/`SIGSTOP` | `sigaction` devolve `-1` | impossível; usar `SIGTERM` |
-| Ignorar `EINTR` | leitura abortada por um sinal | repetir a chamada |
-| Programa de rede sem tratar `SIGPIPE` | cai ao escrever em conexão fechada | `signal(SIGPIPE, SIG_IGN)` + conferir `EPIPE` |
-| Confundir `kill` com "matar" | `kill -TERM` é só um pedido (pode ser ignorado) | `SIGKILL` para forçar |
-| Contar com o número do sinal | difere entre sistemas | usar os nomes (`SIGTERM`) |
-| Capturar `SIGSEGV` para "continuar" | o estado já está corrompido (UB) | corrigir o bug ([[Erros Clássicos de Memória em C]]) |
+| `printf` ou `malloc` no tratador | trava de vez em quando | só levantar a bandeira |
+| Bandeira sem `volatile` | laço infinito com `-O2` | `static volatile sig_atomic_t` |
+| Struct `sigaction` sem zerar | comportamento imprevisível | `struct sigaction sa = {0};` |
+| Tentar tratar `SIGKILL` | `sigaction` devolve `-1` | impossível: trate o `SIGTERM` |
+| Programa de rede morrendo sem mensagem | foi o `SIGPIPE` | `signal(SIGPIPE, SIG_IGN);` e conferir o `write` |
+| Tratar `SIGSEGV` para "continuar" | a memória já está corrompida | corrigir o bug ([[Erros Clássicos de Memória em C]]) |
+| `kill -9` como primeira opção | o programa não salva nada | `kill` comum primeiro |
 
 ---
 
 # ✅ Resumo do Conceito
 
-- **Sinal** = notificação **assíncrona** a um processo (número + nome), vinda do teclado (`Ctrl+C` = `SIGINT`), do kernel (`SIGSEGV`), de outro processo (`kill`) ou do próprio programa (`raise`, `abort`, `alarm`); a **ação padrão** costuma ser **terminar**
-- **Enviar:** `kill(pid, sig)`, `raise(sig)`, `alarm(n)`; **esperar:** `pause()`; no shell, `kill -TERM <pid>`; "morto pelo sinal N" aparece como `128 + N` (130 para `SIGINT`) e, no pai, via `WIFSIGNALED`/`WTERMSIG`
-- **Tratar:** **`sigaction`** (portável), com `sa_handler`, `sigemptyset`, `memset` zerando a struct; `signal()` só para `SIG_IGN`/`SIG_DFL`; destinos: padrão, **ignorar**, tratador próprio
-- **Dentro do tratador:** só funções ***async-signal-safe*** (`write`, `_exit`...), **nunca** `printf`/`malloc`/`exit`; a comunicação é por uma variável **`static volatile sig_atomic_t`**
-- **`volatile` é obrigatório:** sem ele, com `-O2` o laço `while (!parar)` **nunca termina** (medido: timeout); com `-O0` "funciona", o que **esconde** o bug
-- **Encerramento limpo:** o tratador só liga a *flag*; o laço principal a lê e faz a limpeza com todas as funções liberadas
-- **`SIGKILL` e `SIGSTOP`** não podem ser capturados (`sigaction` → `-1`); prática: `SIGTERM` primeiro, `SIGKILL` depois; **`SIGPIPE`** mata ao escrever sem leitor, mas ignorado devolve `-1`/`EPIPE`
-- Sinais interrompem chamadas bloqueantes (`EINTR`); `fork` herda os tratadores e `exec` os restaura
+- **Sinal** = aviso com um número, que chega a qualquer momento; a reação padrão quase sempre é **terminar**
+- **Enviar:** `kill(pid, sinal)`, `raise(sinal)`, `alarm(segundos)`
+- **Reagir:** padrão (`SIG_DFL`), ignorar (`SIG_IGN`) ou um tratador seu, com **`sigaction`**
+- No tratador, **só levante uma bandeira** `static volatile sig_atomic_t`; nada de `printf` ou `malloc`
+- Sem `volatile`, o laço que espera a bandeira **não termina** com `-O2`
+- **Encerrar com cuidado:** trate `SIGINT` e `SIGTERM`, confira a bandeira no laço e limpe tudo fora do tratador
+- **`SIGKILL`** e **`SIGSTOP`** não podem ser tratados nem ignorados
+- **`SIGPIPE`**: ignore-o e trate o erro `EPIPE` no `write`
 
 ---
 
 # 🔗 Conexões com outras anotações
 
-- [[Processos em C]] — `kill` entre pai e filho, `WIFSIGNALED`/`WTERMSIG`, `SIGCHLD`
-- [[Chamadas de Sistema em C]] — `write` (async-signal-safe) e `EINTR`
-- [[Pipes e Sockets em C]] — `SIGPIPE` ao escrever sem leitor
-- [[Threads em C (pthreads)]] — sinais e threads
-- [[Tratamento de Erros em C]] — `errno`, `EINTR`, `EPIPE`
-- [[stdlib e Utilitários em C]] — `abort`, `exit` × `_exit`
-- [[Campos de Bits e Máscaras em C]] — o `volatile` e por que o compilador "cacheia" variáveis
-- [[O Compilador]] — otimizações (`-O2`) que revelam o bug
-- [[Erros Clássicos de Memória em C]] — `SIGSEGV` e comportamento indefinido
-- [[Hardware de Proteção]] e [[Dispositivos de IO]] — a origem das falhas de hardware que o kernel converte em sinais
+- [[Processos em C]] — `WIFSIGNALED` e `WTERMSIG`, que mostram qual sinal matou o filho
+- [[Chamadas de Sistema em C]] — `write`, permitido no tratador
+- [[Pipes e Sockets em C]] — onde o `SIGPIPE` aparece
+- [[Threads em C (pthreads)]] — quem recebe o sinal quando há threads
+- [[Tratamento de Erros em C]] — `errno`, `EINTR` e `EPIPE`
+- [[stdlib e Utilitários em C]] — `abort` e `exit`
+- [[Campos de Bits e Máscaras em C]] — mais sobre o `volatile`
+- [[O Compilador]] — as otimizações do `-O2`
+- [[Erros Clássicos de Memória em C]] — a causa do `SIGSEGV`
+- [[Hardware de Proteção]] — como o acesso inválido é detectado
 - [[Interpretador de Comandos Shell]] — `Ctrl+C` e o comando `kill`
