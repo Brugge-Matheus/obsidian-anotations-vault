@@ -537,327 +537,264 @@ Se o **pai morre antes do filho**, o filho **não morre junto**: ele continua ro
 
 # 🔄 5. `exec`: trocar o programa
 
-O `fork` só cria **outra cópia do mesmo programa**. Para rodar **um programa diferente** (o `ls`, o `gcc`, um programa seu), usa-se `exec`.
+O `fork` só cria **outra cópia do mesmo programa**. Para rodar **um programa diferente** (o `ls`, o `gcc`, um seu), usa-se o `exec`.
 
-> 💡 **`exec`:** **substitui** o programa do processo atual por **outro**: carrega o novo código, joga fora o antigo (memória, variáveis, pilha) e começa a executar o `main` do novo. É o **mesmo processo** (mesmo PID), só que **rodando outro programa**.
+> 💡 **`exec`:** troca o programa que o processo está rodando por **outro**. O código e a memória antigos são descartados, e o novo programa começa do seu `main`. **Não cria processo**: é o mesmo, com o mesmo PID.
 
-Na analogia do cozinheiro: o `exec` **troca a receita** que ele segue. O cozinheiro (PID, portas abertas) é o mesmo, mas a bancada é limpa e ele recomeça da primeira linha da receita nova.
+Na analogia do cozinheiro: ele continua sendo o mesmo, mas **troca de receita** e recomeça da primeira linha.
 
-```
-        ANTES do exec                          DEPOIS do exec
+## 5.1 Os seis tipos
 
-   ┌─────────────────────┐               ┌─────────────────────┐
-   │ PID 4322            │               │ PID 4322   (igual)  │
-   │ programa: meu_prog  │   ─ exec ─►   │ programa: echo      │
-   │ variáveis, pilha... │               │ memória NOVA, vazia │
-   │ fd 0,1,2 abertos    │               │ fd 0,1,2 (mantidos) │
-   └─────────────────────┘               └─────────────────────┘
-```
+Não existe uma função chamada `exec`. Esse é o nome da **família**, que tem seis funções, todas em `<unistd.h>`. As seis fazem **a mesma coisa** (trocar o programa). O que muda é só **como você informa** três dados: onde está o programa, os argumentos e o ambiente.
 
-## 5.1 Como vamos testar: dois programas
+| Função | Programa | Argumentos | Variáveis de ambiente |
+|---|---|---|---|
+| **`execl`** | caminho (`"/bin/ls"`) | um a um | herda as atuais |
+| **`execlp`** | nome (`"ls"`) | um a um | herda as atuais |
+| **`execle`** | caminho | um a um | **você passa** |
+| **`execv`** | caminho | num array | herda as atuais |
+| **`execvp`** | nome | num array | herda as atuais |
+| **`execve`** | caminho | num array | **você passa** |
 
-Para **ver** o que o `exec` faz, usamos **dois programas** que trabalham juntos:
+Não é preciso decorar: o nome é `exec` + letras, e cada letra tem um significado.
 
-| Programa | Papel |
+| Letra | Vem de | Significa |
+|---|---|---|
+| **`l`** | *list* | argumentos escritos **um a um** na chamada |
+| **`v`** | *vector* | argumentos num **array** (o mesmo formato do `argv`: [[Funções em C]]) |
+| **`p`** | *path* | basta o **nome**: procura o programa nas pastas do `PATH` |
+| **`e`** | *environment* | você passa a lista de **variáveis de ambiente** |
+
+Toda função tem `l` **ou** `v`. O `p` e o `e` são extras. Assim, `execvp` = array (`v`) + busca pelo nome (`p`).
+
+## 5.2 O que retornam
+
+As seis devolvem `int`, com a mesma regra:
+
+| Resultado | Retorno |
 |---|---|
-| **`chamador`** | o programa **que chama o `exec`**. Você o executa, ele imprime o seu PID e faz `exec` para o `mostra` |
-| **`mostra`** | o programa **que é lançado pelo `exec`**. Ele só **imprime o que recebeu** (PID, argumentos, variáveis de ambiente, descritores abertos) |
+| **deu certo** | **não retorna**: o código que chamou foi substituído, não há para onde voltar |
+| **falhou** | **`-1`**, com o motivo em `errno`; o programa antigo continua rodando |
+
+Por isso não é preciso um `if`: se a linha **depois** do `exec` executou, é porque ele falhou. Falhas mais comuns (medidas com `execl`):
+
+| Situação | `errno` |
+|---|---|
+| o arquivo não existe no caminho dado (ou usou `"ls"` sem o `p`) | `ENOENT` (2): *No such file or directory* |
+| sem permissão de execução, ou é um diretório | `EACCES` (13): *Permission denied* |
+| é executável, mas não é um programa válido | `ENOEXEC` (8): *Exec format error* |
+
+E o código de saída do **novo** programa? Não vem pelo `exec`. Quem o recebe é o **pai**, pelo `waitpid` (seção 3).
+
+## 5.3 Um exemplo de cada
+
+Os quatro primeiros programas fazem **a mesma coisa** que digitar `ls -1 pasta` no shell, para você comparar só a chamada. A pasta tem `a.txt` e `b.txt`, e a saída dos quatro foi igual:
 
 ```
-$ ./chamador execl                 você digita isto no shell
-      │
-      │   o processo roda o programa "chamador"            (PID 10472)
-      ▼
-   execl("./mostra", ...)          o chamador pede ao sistema para trocar de programa
-      │
-      │   o MESMO processo agora roda o programa "mostra"   (PID 10472, igual)
-      ▼
-   o "mostra" imprime o que recebeu e termina
+a.txt
+b.txt
 ```
 
-O programa **`mostra`** (o que recebe):
+Para rodar qualquer um deles: `gcc -o teste teste.c && ./teste`.
+
+### `execl`: caminho + argumentos um a um
 
 ```c
 #include <stdio.h>
-#include <stdlib.h>
 #include <unistd.h>
-#include <fcntl.h>
 
-extern char **environ;                       // lista de variáveis de ambiente do processo
+int main(void) {
+    execl("/bin/ls", "ls", "-1", "pasta", (char *)NULL);
+    perror("exec falhou");      // só chega aqui se o exec FALHAR
+    return 127;
+}
+```
+
+Os argumentos, na ordem:
+
+| Na chamada | O que é |
+|---|---|
+| `"/bin/ls"` | **qual arquivo** executar |
+| `"ls"` | o `argv[0]` do novo programa: por convenção, o nome dele |
+| `"-1"`, `"pasta"` | `argv[1]` e `argv[2]`: os argumentos de verdade |
+| `(char *)NULL` | marca o **fim** da lista (obrigatório: [[Funções Variádicas em C]]) |
+
+Por isso o nome aparece **duas vezes**: a primeira diz onde está o arquivo, a segunda é o que o programa verá em `argv[0]`.
+
+### `execlp`: igual, mas basta o nome
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    execlp("ls", "ls", "-1", "pasta", (char *)NULL);
+    perror("exec falhou");
+    return 127;
+}
+```
+
+Mudou só o primeiro argumento: `"ls"` em vez de `"/bin/ls"`. O **`PATH`** é a variável de ambiente com a lista de pastas onde ficam os programas, e o `p` tenta uma por uma. O `strace` mostra isso acontecendo:
+
+```
+execve("/usr/local/bin/ls", ...) = -1 ENOENT     ← não está aqui, tenta a próxima
+execve("/usr/sbin/ls", ...)      = -1 ENOENT
+execve("/usr/bin/ls", ...)       = 0             ← achou
+```
+
+### `execv`: caminho + argumentos num array
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    char *args[] = {"ls", "-1", "pasta", NULL};
+    execv("/bin/ls", args);
+    perror("exec falhou");
+    return 127;
+}
+```
+
+São os mesmos argumentos do `execl`, só que guardados antes num array, também terminado em `NULL`. Serve quando você **não sabe de antemão** quantos argumentos haverá.
+
+### `execvp`: nome + array
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    char *args[] = {"ls", "-1", "pasta", NULL};
+    execvp("ls", args);
+    perror("exec falhou");
+    return 127;
+}
+```
+
+Junta os dois confortos: array e busca pelo nome. É a mais usada, e a que um shell precisa: o usuário digita um nome e uma quantidade qualquer de argumentos.
+
+### `execle`: você escolhe as variáveis de ambiente
+
+Aqui o programa lançado é o `env`, que apenas imprime as variáveis de ambiente que recebeu.
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    char *amb[] = {"NOME=Ana", "IDIOMA=pt", NULL};
+    execle("/usr/bin/env", "env", (char *)NULL, amb);     // amb vem DEPOIS do NULL
+    perror("exec falhou");
+    return 127;
+}
+```
+
+```
+NOME=Ana
+IDIOMA=pt
+```
+
+O `env` recebeu **só** essas duas. Sem o `e`, teria recebido todas as do processo atual (249 no ambiente de teste). Serve para rodar um programa num ambiente limpo e controlado.
+
+### `execve`: array + ambiente
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    char *args[] = {"env", NULL};
+    char *amb[]  = {"NOME=Ana", "IDIOMA=pt", NULL};
+    execve("/usr/bin/env", args, amb);
+    perror("exec falhou");
+    return 127;
+}
+```
+
+A saída é a mesma do `execle`. O `execve` é especial por outro motivo: é a **única chamada de sistema** das seis ([[Syscalls para Gerenciamento de Processos]]). As outras cinco são funções da biblioteca C que arrumam os dados e chamam o `execve`, como o `strace` acima mostrou.
+
+## 5.4 Qual usar?
+
+| Situação | Use |
+|---|---|
+| Comando fixo, escrito no código | **`execlp`** |
+| Argumentos montados durante a execução | **`execvp`** |
+| Quer garantir **exatamente qual arquivo** será executado | `execl` ou `execv`, com o caminho completo |
+| Precisa controlar as variáveis de ambiente | `execle` ou `execve` |
+
+## 5.5 O que sobrevive à troca
+
+| Continua | É perdido |
+|---|---|
+| PID e pai | variáveis, pilha e *heap* |
+| descritores abertos | código do programa antigo |
+| diretório atual | texto ainda no buffer do `printf` |
+| variáveis de ambiente (sem o `e`) | |
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+
+int main(void) {
+    printf("antes:  pid=%d\n", getpid());
+    fflush(stdout);                          // entregue ao kernel: a salvo
+    printf("este texto vai sumir\n");        // fica no buffer do processo
+    execlp("sh", "sh", "-c", "echo depois: pid=$$", (char *)NULL);
+    perror("exec falhou");
+    return 127;
+}
+```
+
+O programa lançado é um `sh` que imprime o próprio PID (`$$`). Saída de `./teste | cat`:
+
+```
+antes:  pid=9500
+depois: pid=9500
+```
+
+O PID é o **mesmo**, e o segundo `printf` **sumiu**. O buffer da `stdio` fica na memória do processo ([[Entrada e Saída (stdio) em C]]), e o `exec` descarta essa memória. O `fflush` salvou a primeira linha porque a entregou ao kernel antes. Regra: **`fflush(stdout)` antes do `exec`**.
+
+## 5.6 Rodar outro programa e continuar vivo
+
+Nos exemplos acima, o seu programa **acaba** no `exec`. Para lançar outro e continuar, quem faz o `exec` é um **filho**:
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/wait.h>
 
 int main(int argc, char *argv[]) {
-    printf("[mostra] pid=%d\n", getpid());
-    printf("[mostra] argc=%d\n", argc);
-    for (int i = 0; i < argc; i++)
-        printf("[mostra]   argv[%d] = \"%s\"\n", i, argv[i]);
-
-    const char *v = getenv("MEU_VAR");
-    printf("[mostra] MEU_VAR = %s\n", v ? v : "(nao definida)");
-
-    int n = 0;
-    for (char **e = environ; *e != NULL; e++) n++;
-    printf("[mostra] variaveis de ambiente recebidas: %d\n", n);
-
-    if (fcntl(3, F_GETFD) != -1) printf("[mostra] fd 3: ABERTO (herdado)\n");
-    else                         printf("[mostra] fd 3: fechado\n");
+    if (argc < 2) { fprintf(stderr, "uso: %s comando [args]\n", argv[0]); return 1; }
+    pid_t pid = fork();                      // ① cria o filho
+    if (pid < 0) { perror("fork"); return 1; }
+    if (pid == 0) {
+        execvp(argv[1], &argv[1]);           // ② o filho vira o comando pedido
+        perror(argv[1]);                     // ③ só roda se o exec falhou
+        _exit(127);
+    }
+    int st;
+    waitpid(pid, &st, 0);                    // ④ o pai espera e recolhe o código
+    if (WIFEXITED(st)) printf("[pai] terminou com codigo %d\n", WEXITSTATUS(st));
     return 0;
 }
 ```
 
-O que ele faz, por blocos: (1) imprime o **PID** do processo; (2) imprime o **`argc`** e cada **`argv[i]`**, ou seja, os argumentos que o `exec` entregou ([[Funções em C]]: `argc` e `argv`); (3) lê a variável de ambiente **`MEU_VAR`** com `getenv` e imprime o valor, ou `(nao definida)`; (4) **conta** quantas variáveis de ambiente recebeu, percorrendo a lista `environ` até o `NULL`; (5) testa se o **descritor 3** está aberto: o `fcntl(3, F_GETFD)` devolve `-1` quando o descritor não existe.
-
-O programa **`chamador`** (o que chama o `exec`):
-
-```c
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <errno.h>
-#include <fcntl.h>
-#include <unistd.h>
-
-int main(int argc, char *argv[]) {
-    if (argc != 2) {
-        fprintf(stderr, "uso: %s <variante>\n", argv[0]);
-        return 1;
-    }
-    const char *modo = argv[1];
-
-    printf("[chamador] pid=%d, variante=%s\n", getpid(), modo);
-    fflush(stdout);                                   // esvazia o buffer ANTES do exec
-
-    char *vetor[]    = {"mostra", "x", "y", NULL};    // argumentos em array (para o execv)
-    char *ls_args[]  = {"ls", "-d", "/tmp", NULL};
-    char *ambiente[] = {"MEU_VAR=ola", NULL};         // ambiente em array (para o 'e')
-
-    if (strcmp(modo, "execl") == 0) {
-        execl("./mostra", "mostra", "a", "b", (char *)NULL);
-    } else if (strcmp(modo, "execv") == 0) {
-        execv("./mostra", vetor);
-    } else if (strcmp(modo, "execlp") == 0) {
-        execlp("echo", "echo", "oi", "do", "PATH", (char *)NULL);
-    } else if (strcmp(modo, "execvp") == 0) {
-        execvp("ls", ls_args);
-    } else if (strcmp(modo, "execle") == 0) {
-        execle("./mostra", "mostra", (char *)NULL, ambiente);
-    } else if (strcmp(modo, "execve") == 0) {
-        execve("./mostra", vetor, ambiente);
-    } else if (strcmp(modo, "argv0") == 0) {
-        execl("./mostra", "QUALQUER-NOME", "a", (char *)NULL);
-    } else if (strcmp(modo, "semcaminho") == 0) {
-        execl("echo", "echo", "oi", (char *)NULL);    // sem caminho e sem 'p': vai falhar
-    } else if (strcmp(modo, "herda") == 0) {
-        open("/dev/null", O_RDONLY);                  // abre um arquivo: recebe o descritor 3
-        setenv("MEU_VAR", "valor-do-chamador", 1);    // define uma variável de ambiente
-        execl("./mostra", "mostra", (char *)NULL);
-    } else if (strcmp(modo, "buffer") == 0) {
-        printf("texto pendente SEM flush");           // fica no buffer, nada saiu ainda
-        execl("./mostra", "mostra", (char *)NULL);
-    } else {
-        fprintf(stderr, "variante desconhecida: %s\n", modo);
-        return 1;
-    }
-
-    // Só chega aqui se o exec FALHOU (quando dá certo, este código deixou de existir)
-    printf("[chamador] o exec FALHOU: %s (errno=%d)\n", strerror(errno), errno);
-    return 1;
-}
-```
-
-O que ele faz, por blocos:
-
-1. **Recebe a variante** pela linha de comando (`argv[1]`) e a guarda em `modo`: `./chamador execl`, `./chamador execv` etc. Cada variante é **um `exec` diferente** que queremos comparar.
-2. **Imprime o PID** e faz `fflush(stdout)`. O `fflush` é necessário porque o `exec` descarta o buffer da `stdio` (seção 5.2).
-3. **Prepara os arrays** que algumas variantes precisam: `vetor` (argumentos para o `execv`), `ls_args` (argumentos para o `ls`) e `ambiente` (variáveis para as versões com `e`).
-4. A cadeia de **`if ... else if`** escolhe **uma** chamada `exec` conforme o `modo`. Cada ramo é uma variante que veremos na seção 5.4.
-5. As últimas linhas, depois da cadeia, **só são executadas se o `exec` falhou** (quando dá certo, este código deixou de existir).
-
-Para compilar e rodar:
+- **②** O `argv` do nosso programa já é um array terminado em `NULL`. `&argv[1]` é esse array **a partir da posição 1**, ou seja, sem o nome do nosso programa: exatamente o que o `execvp` espera.
+- **③** `127` é o código que o shell usa para "comando não encontrado".
 
 ```
-gcc -o mostra mostra.c
-gcc -o chamador chamador.c
-./chamador execl          ← troque "execl" pela variante desejada
+$ ./roda ls -1 pasta
+a.txt
+b.txt
+[pai] terminou com codigo 0
+
+$ ./roda nao_existe
+nao_existe: No such file or directory
+[pai] terminou com codigo 127
 ```
 
-Todas as saídas das próximas seções vieram **desses dois programas**, executados assim. Os PIDs e o **número de variáveis de ambiente** (249 aqui) mudam de máquina para máquina.
-
-## 5.2 O que muda e o que continua igual
-
-No ramo `herda`, o `chamador` faz três coisas **antes** do `exec`: abre um arquivo (`/dev/null`, que recebe o descritor **3**), define a variável de ambiente `MEU_VAR` e então chama o `exec`:
-
-```c
-open("/dev/null", O_RDONLY);                  // abre um arquivo: recebe o descritor 3
-setenv("MEU_VAR", "valor-do-chamador", 1);    // define uma variável de ambiente
-execl("./mostra", "mostra", (char *)NULL);
-```
-
-Saída de `./chamador herda`:
-
-```
-[chamador] pid=10480, variante=herda
-[mostra] pid=10480                              ← MESMO pid: o processo é o mesmo
-[mostra] argc=1
-[mostra]   argv[0] = "mostra"
-[mostra] MEU_VAR = valor-do-chamador            ← a variável de ambiente PASSOU
-[mostra] variaveis de ambiente recebidas: 250   ← 249 do shell + a MEU_VAR
-[mostra] fd 3: ABERTO (herdado)                 ← o arquivo aberto PASSOU
-```
-
-Compare com `./chamador execl`, em que o `chamador` não abriu nada nem definiu variável: o `mostra` mostrou `MEU_VAR = (nao definida)`, `249` variáveis e `fd 3: fechado`.
-
-| Item | Depois do `exec` |
-|---|---|
-| **PID** | **igual** (mesmo processo) |
-| **Descritores abertos** (arquivos, *pipes*, o terminal) | **mantidos** (a menos que marcados com `FD_CLOEXEC`) |
-| **Variáveis de ambiente** | **mantidas** (no `execl`, `execv`, `execlp`, `execvp`) |
-| **Diretório atual** | mantido |
-| **Código e variáveis do C** (`int x`, arrays, *heap*, pilha) | **perdidos**: o programa antigo deixa de existir |
-| **Buffer da `stdio`** (texto pendente do `printf`) | **perdido** |
-
-O último item é o que costuma pegar. No ramo `buffer`, o `chamador` escreve um texto **sem** `fflush` e faz o `exec` em seguida:
-
-```c
-printf("texto pendente SEM flush");           // fica no buffer, nada saiu ainda
-execl("./mostra", "mostra", (char *)NULL);
-```
-
-Saída de `./chamador buffer | cat` (saída para um *pipe*, que é o caso em que o buffer não é descarregado sozinho):
-
-```
-[chamador] pid=10481, variante=buffer
-[mostra] pid=10481
-...
-```
-
-O `texto pendente SEM flush` **não apareceu**. O `exec` jogou fora a memória do `chamador`, incluindo o buffer. Por isso, **faça `fflush(stdout)` antes de qualquer `exec`** (como o `chamador` faz logo no começo), e antes do `fork`, como já vimos.
-
-## 5.3 Se der certo, não volta. Se falhar, volta com `-1`
-
-Quando o `exec` **dá certo**, o código que o chamou **deixou de existir**, então a linha seguinte nunca executa (por isso o `chamador` não imprime nada depois dos exemplos que funcionam). Quando **falha**, o programa antigo **continua vivo** e o `exec` devolve `-1`, com `errno` preenchido, e o programa cai nas últimas linhas do `chamador`. No ramo `semcaminho`, o `exec` usa um nome **sem caminho** e sem a letra `p`:
-
-```c
-execl("echo", "echo", "oi", (char *)NULL);     // "echo" sem caminho: o execl NÃO procura no PATH
-```
-
-Saída de `./chamador semcaminho`:
-
-```
-[chamador] pid=10479, variante=semcaminho
-[chamador] o exec FALHOU: No such file or directory (errno=2)
-```
-
-Por isso o código depois do `exec` serve **só para tratar a falha** (e, no filho de um `fork`, terminar com `_exit(127)`).
-
-## 5.4 Como ler o nome: `exec` + letras
-
-Todas as variantes fazem a mesma coisa: **trocam o programa**. As letras do nome dizem **como você passa os argumentos** e **como o programa é encontrado**:
-
-| Letra | Significa | Efeito |
-|---|---|---|
-| **`l`** (*list*) | argumentos **um a um** na chamada, terminando em `NULL` | você escreve os argumentos no código |
-| **`v`** (*vector*) | argumentos num **array** de strings terminado em `NULL` | você monta a lista em tempo de execução |
-| **`p`** (*path*) | procura o programa nos diretórios do **`PATH`** | você pode dizer só `"ls"`, não `"/bin/ls"` |
-| **`e`** (*environment*) | você passa o **ambiente** (variáveis) explicitamente | só as variáveis que você der chegam ao programa |
-
-Cada variante abaixo mostra **a linha do `chamador`** que a executa, o **comando** e a **saída** (já sem a primeira linha `[chamador] pid=...`).
-
-**`execl`: lista de argumentos, caminho completo.** Comando: `./chamador execl`
-
-```c
-execl("./mostra", "mostra", "a", "b", (char *)NULL);
-```
-```
-[mostra] argc=3
-[mostra]   argv[0] = "mostra"
-[mostra]   argv[1] = "a"
-[mostra]   argv[2] = "b"
-[mostra] MEU_VAR = (nao definida)
-[mostra] variaveis de ambiente recebidas: 249
-[mostra] fd 3: fechado
-```
-
-O `mostra` recebeu **3 argumentos**: o nome (`mostra`) e os dois que você listou.
-
-**`execv`: array de argumentos, caminho completo.** Comando: `./chamador execv`
-
-```c
-char *vetor[] = {"mostra", "x", "y", NULL};     // (declarado no começo do chamador)
-execv("./mostra", vetor);
-```
-```
-[mostra] argc=3
-[mostra]   argv[0] = "mostra"
-[mostra]   argv[1] = "x"
-[mostra]   argv[2] = "y"
-...
-```
-
-O resultado é igual ao do `execl`; muda só **como** os argumentos são entregues: num array pronto, em vez de um a um. Use o `v` quando a lista **não é fixa** (por exemplo, vem das palavras que o usuário digitou).
-
-**`execlp` e `execvp`: procuram o programa no `PATH`.** Comandos: `./chamador execlp` e `./chamador execvp`
-
-```c
-execlp("echo", "echo", "oi", "do", "PATH", (char *)NULL);
-char *ls_args[] = {"ls", "-d", "/tmp", NULL};     // (declarado no começo do chamador)
-execvp("ls", ls_args);
-```
-```
-oi do PATH          ← saída do programa "echo", lançado pelo execlp
-/tmp                ← saída do programa "ls", lançado pelo execvp
-```
-
-Aqui basta o **nome** (`"echo"`, `"ls"`): o sistema procura nos diretórios do `PATH`, como o shell faz. Sem o `p` (como no ramo `semcaminho` da seção 5.3), o nome sem caminho **falha**. Note que quem imprimiu foram `echo` e `ls`, programas do sistema; o `mostra` nem foi usado.
-
-**`execle` e `execve`: você define o ambiente.** Comandos: `./chamador execle` e `./chamador execve`
-
-```c
-char *ambiente[] = {"MEU_VAR=ola", NULL};     // (declarado no começo do chamador)
-execle("./mostra", "mostra", (char *)NULL, ambiente);     // atenção: o ambiente vem DEPOIS do NULL
-execve("./mostra", vetor, ambiente);                      // vetor de argumentos + ambiente
-```
-```
-[mostra] argc=1                                     (execle)
-[mostra] MEU_VAR = ola
-[mostra] variaveis de ambiente recebidas: 1         ← só UMA, em vez das 249 do chamador
-```
-
-Com o `e`, o programa novo recebe **somente** as variáveis do array: as outras 249 **não** passam (inclusive o `PATH`). Use quando precisa de um ambiente **controlado** (por segurança, ou para dar uma variável específica). O `execve` fez o mesmo (`argc=3` com `x` e `y`, e `MEU_VAR = ola`). Ele é a chamada de sistema "de verdade" (vetor + ambiente); as demais são atalhos da biblioteca C que acabam chamando-a ([[Syscalls para Gerenciamento de Processos]]).
-
-**O `argv[0]` é só um nome.** Comando: `./chamador argv0`
-
-```c
-execl("./mostra", "QUALQUER-NOME", "a", (char *)NULL);
-```
-```
-[mostra] argc=2
-[mostra]   argv[0] = "QUALQUER-NOME"
-[mostra]   argv[1] = "a"
-```
-
-O primeiro argumento (`"./mostra"`) diz **qual arquivo executar**; o `argv[0]` é só o **nome que o programa vai ver**. Por convenção, repete-se o nome do programa (daí o `"echo"` duplicado em `execlp("echo", "echo", ...)`).
-
-## 5.5 Qual usar?
-
-| Sua situação | Use |
-|---|---|
-| Argumentos **fixos**, você sabe o **caminho completo** | `execl("/bin/ls", "ls", "-l", NULL)` |
-| Argumentos fixos, programa **pelo nome** (`ls`, `gcc`) | `execlp("ls", "ls", "-l", NULL)` |
-| Argumentos **montados em tempo de execução** (array) | `execv` (caminho completo) ou **`execvp`** (pelo nome) |
-| Precisa **controlar as variáveis de ambiente** | `execle` ou `execve` |
-
-Na dúvida, **`execvp`**: aceita o nome do programa e uma lista montada em tempo de execução, e é o que a função `executa` da seção 6.2 usa.
-
-## 5.6 Regras
-
-1. A lista de argumentos **sempre termina em `(char *)NULL`**. O `execl` aceita quantidade variável de argumentos ([[Funções Variádicas em C]]) e precisa desse marcador para saber onde acabam. No `execv`, o `NULL` é o último elemento do array.
-2. O primeiro argumento depois do caminho é o **`argv[0]`** (o nome do programa).
-3. Nas variantes com `e`, o ambiente é o **último** argumento, depois do `NULL`.
-4. Se o `exec` falha, devolve `-1` com `errno`; o filho deve **encerrar** com `_exit(127)`, o código que o shell usa para "comando não encontrado".
-
-## 5.7 `exec` sem `fork`: quando faz sentido
-
-Nos exemplos acima, o `chamador` chamou o `exec` **sozinho**, sem `fork`: por isso o `chamador` **desapareceu** e o processo virou o `mostra`. Isso serve para programas cujo único trabalho é **preparar o ambiente e passar a vez** a outro. Se você precisa **continuar rodando depois**, use `fork` + `exec` + `wait`: o filho vira o outro programa, e o pai segue vivo, como a seção 6 mostra.
+Este é um mini-shell de um comando só. A próxima seção detalha esse padrão.
 
 ---
 
@@ -999,7 +936,7 @@ char *a4[] = {"programa_inexistente", NULL};      executa(a4);   // "No such fil
 - O `status` é **empacotado em bits** (`exit(7)` → `1792`); descubra **como** terminou (`WIFEXITED` × `WIFSIGNALED`) e **só então** leia o número: `WEXITSTATUS` (código **escolhido pelo programador**) ou `WTERMSIG` (sinal **escolhido pelo sistema**); `wait` sem filhos devolve `-1`
 - **Código de saída:** de 0 a 255 (`_exit(300)` → 44); `0` = sucesso; a linguagem só padroniza `EXIT_SUCCESS` (0) e `EXIT_FAILURE` (1); o resto é **convenção sua** (documente) ou do sistema (`127` = não encontrado, `128+n` no shell = morto pelo sinal `n`, `<sysexits.h>`)
 - **Zumbi** = filho terminado e **não recolhido** (estado `Z` no `ps`); **órfão** = filho cujo pai morreu, adotado pelo PID 1
-- **`exec`** **troca** o programa do processo (mesmo PID, mesmos descritores); se der certo, **não retorna**; família `l`/`v` (argumentos em lista/vetor), `p` (usa `PATH`), `e` (ambiente); lista termina em `(char *)NULL`; falha → `_exit(127)`
+- **`exec`** **troca** o programa do processo (mesmo PID, mesmos descritores). São **seis funções** que fazem o mesmo: `execl`, `execlp`, `execle`, `execv`, `execvp`, `execve`; as letras dizem como passar os dados: `l` (um a um) ou `v` (array), `p` (busca no `PATH`), `e` (você passa o ambiente). Se der certo **não retorna**; se falhar, **`-1`** e `errno` (no filho, `_exit(127)`). Só o `execve` é chamada de sistema
 - **Padrão do shell:** `fork` + `exec` + `wait`; entre `fork` e `exec` o filho redireciona com `dup2` (é assim que `ls > saida.txt` funciona)
 - `system()` = `fork` + `exec sh -c` + `wait` (perigoso com entrada do usuário); `fork`/`execvp` com argumentos separados é seguro
 
