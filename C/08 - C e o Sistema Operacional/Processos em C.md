@@ -60,11 +60,11 @@ Imagine um livro (o código do programa) e **um leitor** com o dedo na linha que
 
 Antes do `fork`, existe **um** processo. Depois, existem **dois**, e **cada um** recebe o seu próprio retorno do `fork`. Se fossem iguais, os dois fariam exatamente a mesma coisa. Por isso o valor devolvido é **diferente**, e é ele que permite separar os caminhos:
 
-| Quem recebe | Valor de `fork()` | Por quê |
-|---|---|---|
-| **o pai** (o original) | o **PID do filho** (positivo) | o pai precisa desse número para depois esperar **aquele** filho com `waitpid` |
-| **o filho** (a cópia) | **`0`** | o filho já sabe quem é o pai (`getppid()`); o `0` só serve para dizer "sou o filho" |
-| (em caso de erro, só o pai) | **`-1`** | sem memória ou limite de processos atingido; **nenhum** filho foi criado |
+| Quem recebe                 | Valor de `fork()`             | Por quê                                                                             |
+| --------------------------- | ----------------------------- | ----------------------------------------------------------------------------------- |
+| **o pai** (o original)      | o **PID do filho** (positivo) | o pai precisa desse número para depois esperar **aquele** filho com `waitpid`       |
+| **o filho** (a cópia)       | **`0`**                       | o filho já sabe quem é o pai (`getppid()`); o `0` só serve para dizer "sou o filho" |
+| (em caso de erro, só o pai) | **`-1`**                      | sem memória ou limite de processos atingido; **nenhum** filho foi criado            |
 
 ```
                       pid = fork();
@@ -118,17 +118,17 @@ Saída medida:
 
 **O que cada processo executa**, em ordem:
 
-| Passo | Linha | PAI | FILHO |
-|---|---|---|---|
-| 1 | `int local = 1;` | executa (só existe o pai ainda) | ainda não existe |
-| 2 | `pid = fork();` | executa e **recebe o PID do filho** (ex.: 4322) | **nasce aqui** e recebe `0` |
-| 3 | `if (pid < 0)` | falso, segue | falso, segue |
-| 4 | `if (pid == 0)` | **falso**, pula o bloco | **verdadeiro**, entra no bloco |
-| 5 | `global += 100; ...` | não executa | soma 100 nas **suas cópias** (110 e 101) |
-| 6 | `printf("[filho]...")` | não executa | imprime `110` e `101` |
-| 7 | `_exit(7)` | não executa | **termina** com código 7 |
-| 8 | `waitpid(pid, ...)` | **bloqueia** até o filho terminar, e então recolhe o código 7 | já terminou |
-| 9 | `printf("[pai]...")` | imprime `10` e `1`: **as suas** variáveis, intactas | não existe mais |
+| Passo | Linha                  | PAI                                                           | FILHO                                    |
+| ----- | ---------------------- | ------------------------------------------------------------- | ---------------------------------------- |
+| 1     | `int local = 1;`       | executa (só existe o pai ainda)                               | ainda não existe                         |
+| 2     | `pid = fork();`        | executa e **recebe o PID do filho** (ex.: 4322)               | **nasce aqui** e recebe `0`              |
+| 3     | `if (pid < 0)`         | falso, segue                                                  | falso, segue                             |
+| 4     | `if (pid == 0)`        | **falso**, pula o bloco                                       | **verdadeiro**, entra no bloco           |
+| 5     | `global += 100; ...`   | não executa                                                   | soma 100 nas **suas cópias** (110 e 101) |
+| 6     | `printf("[filho]...")` | não executa                                                   | imprime `110` e `101`                    |
+| 7     | `_exit(7)`             | não executa                                                   | **termina** com código 7                 |
+| 8     | `waitpid(pid, ...)`    | **bloqueia** até o filho terminar, e então recolhe o código 7 | já terminou                              |
+| 9     | `printf("[pai]...")`   | imprime `10` e `1`: **as suas** variáveis, intactas           | não existe mais                          |
 
 Este é o ponto mais importante do `fork`: **a memória é separada**. O filho recebeu uma **cópia** das variáveis; mudar `global` e `local` no filho **não afeta** o pai. (Por baixo, o kernel só copia as páginas quando alguém **escreve** nelas, a técnica *copy-on-write*, então o `fork` é barato: [[Memória Virtual]].)
 
@@ -266,11 +266,11 @@ O pai chama `waitpid` por **dois motivos**:
 
 Os argumentos de `waitpid(pid, &status, 0)`:
 
-| Argumento | Significa |
-|---|---|
-| `pid` | qual filho esperar (um PID específico; `-1` = qualquer filho) |
+| Argumento | Significa                                                                                          |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| `pid`     | qual filho esperar (um PID específico; `-1` = qualquer filho)                                      |
 | `&status` | **endereço** de um `int` onde o kernel grava como o filho terminou (`NULL` se você não quer saber) |
-| `opcoes` | `0` = esperar até terminar (`WNOHANG` = não esperar, só consultar) |
+| `opcoes`  | `0` = esperar até terminar (`WNOHANG` = não esperar, só consultar)                                 |
 
 `wait(&st)` equivale a `waitpid(-1, &st, 0)`: "espere qualquer filho". O retorno é o **PID do filho recolhido**, ou `-1` se deu erro.
 
@@ -292,12 +292,12 @@ morto pelo sinal 6 (abort):    0x0006     bits 0–6  = 6     → número do sin
 
 Por isso você **não lê o `status` direto**. Usa **macros** que extraem cada parte:
 
-| Macro | Pergunta | Medido |
-|---|---|---|
-| `WIFEXITED(st)` | terminou **normalmente** (`exit`/`return`)? | `1` com `_exit(7)` |
-| `WEXITSTATUS(st)` | qual o **código de saída**? (só vale se `WIFEXITED`) | `7` |
-| `WIFSIGNALED(st)` | foi **morto por um sinal**? | `1` com `abort()` |
-| `WTERMSIG(st)` | qual **sinal**? (só vale se `WIFSIGNALED`) | `6` (`SIGABRT`) |
+| Macro             | Pergunta                                             | Medido             |
+| ----------------- | ---------------------------------------------------- | ------------------ |
+| `WIFEXITED(st)`   | terminou **normalmente** (`exit`/`return`)?          | `1` com `_exit(7)` |
+| `WEXITSTATUS(st)` | qual o **código de saída**? (só vale se `WIFEXITED`) | `7`                |
+| `WIFSIGNALED(st)` | foi **morto por um sinal**?                          | `1` com `abort()`  |
+| `WTERMSIG(st)`    | qual **sinal**? (só vale se `WIFSIGNALED`)           | `6` (`SIGABRT`)    |
 
 Para o `abort()` do filho, o pai viu `WIFEXITED = 0`, `WIFSIGNALED = 1` e `WTERMSIG = 6`; mais em [[Sinais em C]]. O código `0` = sucesso é a mesma convenção de [[Tratamento de Erros em C]].
 

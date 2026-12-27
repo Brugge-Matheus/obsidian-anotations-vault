@@ -183,8 +183,7 @@
       }
     ],
     "direction": "horizontal",
-    "width": 200,
-    "collapsed": true
+    "width": 200
   },
   "left-ribbon": {
     "hiddenItems": {
@@ -201,8 +200,9 @@
   },
   "active": "474885012ed3a0b4",
   "lastOpenFiles": [
-    "C/MOC - C.md",
+    "Docker/Fundamentos/Processo raiz (PID 1).md",
     "C/08 - C e o Sistema Operacional/Processos em C.md",
+    "C/MOC - C.md",
     "C/07 - Biblioteca Padrão e IO/Entrada e Saída (stdio) em C.md",
     "C/08 - C e o Sistema Operacional/Chamadas de Sistema em C.md",
     "C/08 - C e o Sistema Operacional/Threads em C (pthreads).md",
@@ -226,7 +226,6 @@
     "C/05 - Tipos Compostos/Enums e typedef em C.md",
     "file:/home/brugge-matheus/erp-services/services/nf-service/docs/CONTRATO_COBRANCA_PAGAMENTOS_NFE.md",
     "C/03 - Arrays, Strings e Funções/Matrizes em C.md",
-    "C/05 - Tipos Compostos/Unions em C.md",
     "C/05 - Tipos Compostos",
     "C/04 - Ponteiros e Memória",
     "C/03 - Arrays, Strings e Funções",
