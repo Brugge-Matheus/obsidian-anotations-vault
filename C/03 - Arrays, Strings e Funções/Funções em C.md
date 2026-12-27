@@ -161,13 +161,13 @@ Sem digitar nada (`./args`), o resultado foi `argc = 1` (só o nome do programa)
 
 O programa **não vê** o que você digitou, e sim o que o shell **já processou**:
 
-| Você digita | O programa recebe | Quem fez |
-|---|---|---|
-| `./args "mundo cruel"` | **1** argumento: `mundo cruel` | as **aspas** juntam as palavras |
-| `./args *.txt` (com `a.txt` e `b.txt` na pasta) | **2** argumentos: `a.txt` e `b.txt` | o shell **expande o curinga** `*` |
-| `./args "$HOME"` | `/root` | o shell **substitui a variável** |
-| `./args '$HOME'` | `$HOME` (o texto literal) | aspas simples **impedem** a substituição |
-| `./args ''` | um argumento **vazio** (`""`) | existe, mas sem letras |
+| Você digita                                     | O programa recebe                   | Quem fez                                 |
+| ----------------------------------------------- | ----------------------------------- | ---------------------------------------- |
+| `./args "mundo cruel"`                          | **1** argumento: `mundo cruel`      | as **aspas** juntam as palavras          |
+| `./args *.txt` (com `a.txt` e `b.txt` na pasta) | **2** argumentos: `a.txt` e `b.txt` | o shell **expande o curinga** `*`        |
+| `./args "$HOME"`                                | `/root`                             | o shell **substitui a variável**         |
+| `./args '$HOME'`                                | `$HOME` (o texto literal)           | aspas simples **impedem** a substituição |
+| `./args ''`                                     | um argumento **vazio** (`""`)       | existe, mas sem letras                   |
 
 Medido: `./args *.txt` deu `argc = 3` (o nome mais os dois arquivos). Por isso um programa que recebe `*.txt` nunca vê o `*`: vê a lista de arquivos já pronta.
 
@@ -179,6 +179,7 @@ Em `./soma 3 4 5`, os argumentos são os **textos** `"3"`, `"4"` e `"5"`, não n
 #include <stdio.h>
 #include <stdlib.h>
 #include <errno.h>
+
 int main(int argc, char *argv[]) {
     if (argc < 2) {                                            // (1) confere se veio algo
         fprintf(stderr, "uso: %s <numero> [numero ...]\n", argv[0]);
