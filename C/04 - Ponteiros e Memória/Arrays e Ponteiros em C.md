@@ -212,7 +212,7 @@ int main(int argc, char **argv) {
 // ./prog ola mundo  →  argc = 3   arg 1 = ola   arg 2 = mundo     (argv[0] é o nome do programa)
 ```
 
-`argv[i]` é um `char *` (uma string, [[Strings em C]]) e `argv[i][0]` é a **primeira letra** dela. Os mesmos conceitos de `char *nomes[]` valem: ponteiros para textos que estão em outro lugar ([[Como C Funciona]] mostra onde o sistema coloca esses textos).
+`argv[i]` é um `char *` (uma string, [[Strings em C]]) e `argv[i][0]` é a **primeira letra** dela. Os mesmos conceitos de `char *nomes[]` valem: ponteiros para textos que estão em outro lugar ([[Como C Funciona]] mostra onde o sistema coloca esses textos). A explicação completa de `argc` e `argv` (de onde vêm, como converter e validar) está em [[Funções em C]].
 
 ---
 
