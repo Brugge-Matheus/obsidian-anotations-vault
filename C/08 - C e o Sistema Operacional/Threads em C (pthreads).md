@@ -10,7 +10,7 @@ source: "POSIX Threads (pthreads, POSIX.1-2017); páginas man de pthread_create,
 
 📚 **Referência:** POSIX.1-2017 (biblioteca `pthreads`), páginas `man 3` do Linux e experimentos reais com `gcc` 13.3 e ThreadSanitizer em Linux x86-64 (2 núcleos) | Anterior: [[Processos em C]] | Próxima: [[Sinais em C]] | A teoria está em [[O Modelo Clássico de Thread]], [[Threads POSIX]] e [[Mutexes]]
 
-> 🧭 **Como ler esta nota:** threads fazem várias coisas ao mesmo tempo **dentro do mesmo programa**, dividindo a mesma memória. A seção 2 mostra como criar e esperar, a 3 o que é dividido, a 4 o problema que isso causa, a 5 a solução (`mutex`) e a 6 como esperar um aviso. Cada exemplo é um programa completo: salve como `teste.c` e rode com `gcc -Wall teste.c -o teste -pthread && ./teste`.
+> 🧭 **Como ler esta nota:** threads fazem várias coisas ao mesmo tempo **dentro do mesmo programa**, dividindo a mesma memória. a 3 o que é dividido como criar e esperar, a 3 o que é dividido, a 4 o problema que isso causa, a 5 a solução (`mutex`) e a 6 como esperar um aviso. Cada exemplo é um programa completo: salve como `teste.c` e rode com `gcc -Wall teste.c -o teste -pthread && ./teste`.
 
 ---
 
@@ -83,7 +83,7 @@ Os quatro argumentos de `pthread_create(&t, NULL, dobra, &v)`:
 | Argumento | O que é                                                   |
 | --------- | --------------------------------------------------------- |
 | `&t`      | onde guardar o identificador da thread                    |
-| `NULL`    | configurações (`NULL` = as padrão)                        |
+| `NULL` | configurações: o endereço de um `pthread_attr_t`, ou `NULL` para as padrão (seção 2.4) |
 | `dobra`   | a função que ela vai rodar ([[Funções e Ponteiros em C]]) |
 | `&v`      | o dado entregue à função                                  |
 
@@ -136,6 +136,189 @@ thread 3 devolveu 30
 ```
 
 > ⚠️ Não passe `&i` do laço. Todas receberiam o endereço da **mesma** variável, que muda enquanto elas rodam.
+
+## 2.2 O que o `pthread_t` guarda
+
+Só o **identificador** da thread, como um número de crachá. Ele não guarda o resultado nem diz se ela ainda está rodando.
+
+| Função | O que faz | Sintaxe |
+|---|---|---|
+| **`pthread_self`** | devolve o identificador de **quem chamou** | `pthread_t eu = pthread_self();` |
+| **`pthread_equal`** | diz se dois identificadores são da mesma thread | `if (pthread_equal(t, pthread_self()))` |
+| **`pthread_detach`** | avisa que ninguém vai esperar essa thread | `pthread_detach(t);` |
+
+- Depois do `pthread_join`, a variável continua com o número, mas ele **perde a validade**: o sistema pode dá-lo a outra thread.
+- Compare com `pthread_equal`, não com `==`: em alguns sistemas o `pthread_t` não é um número.
+
+## 2.3 Receber o que a thread devolveu
+
+O segundo argumento do `pthread_join` recebe o valor do `return` da thread. `NULL` significa "não me interessa".
+
+```c
+#include <stdio.h>
+#include <stdlib.h>
+#include <pthread.h>
+
+static void *quadrado(void *arg) {
+    int n = *(int *)arg;
+    int *resp = malloc(sizeof *resp);         // ① precisa durar após a thread acabar
+    if (resp == NULL) return NULL;
+    *resp = n * n;
+    return resp;                              // ② devolve o endereço
+}
+
+int main(void) {
+    int n = 7;
+    pthread_t t;
+    pthread_create(&t, NULL, quadrado, &n);
+
+    void *ret;
+    pthread_join(t, &ret);                    // ③ recebe o que a thread devolveu
+    if (ret != NULL) printf("resultado: %d\n", *(int *)ret);
+    free(ret);                                // ④
+    return 0;
+}
+```
+
+- **①** e **②** A thread devolve um **endereço**. Ele não pode ser de uma variável local, que some quando a função termina. Por isso o `malloc` ([[Stack vs Heap em C]]).
+- **③** O `join` guarda esse endereço em `ret`. Como ele precisa **alterar** `ret`, recebe `&ret`.
+- **④** Quem recebeu libera.
+
+```
+resultado: 49
+```
+
+A struct da seção 2.1 costuma ser mais simples, porque dispensa o `malloc`.
+
+## 2.4 As configurações: `pthread_attr_t`
+
+O segundo argumento do `pthread_create` é o endereço de um **`pthread_attr_t`**, um tipo que guarda as configurações da thread. `NULL` quer dizer "use as padrão", que servem para a maioria dos casos.
+
+Para mudar alguma, são sempre quatro passos:
+
+```c
+pthread_attr_t attr;
+pthread_attr_init(&attr);                       // 1. preenche com os valores padrão
+pthread_attr_setstacksize(&attr, 16 * 1024 * 1024);   // 2. muda o que precisa
+pthread_create(&t, &attr, funcao, NULL);        // 3. passa no lugar do NULL
+pthread_attr_destroy(&attr);                    // 4. descarta (a thread já copiou)
+```
+
+As configurações que existem:
+
+| Configuração | O que muda | Sintaxe | Padrão medido |
+|---|---|---|---|
+| **tamanho da pilha** | espaço para as variáveis locais | `pthread_attr_setstacksize(&attr, bytes);` | 8 MiB |
+| **modo** | se alguém vai esperar a thread | `pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);` | *joinable* |
+| **área de guarda** | zona proibida no fim da pilha, que faz o estouro virar `Segmentation fault` em vez de corromper outra memória | `pthread_attr_setguardsize(&attr, bytes);` | 4096 bytes |
+| **política e prioridade** | quem o sistema roda primeiro | `pthread_attr_setschedpolicy(&attr, SCHED_FIFO);` e `pthread_attr_setschedparam(&attr, &p);` | normal, sem prioridade |
+
+Cada `set` tem um `get` para ler o valor atual, como `pthread_attr_getstacksize(&attr, &tamanho)`. As duas primeiras são as que você vai usar na prática.
+
+### Tamanho da pilha
+
+Cada thread tem a sua pilha, com tamanho **fixo**. Se as variáveis locais ou uma recursão profunda passarem dele, o programa cai.
+
+```c
+#include <stdio.h>
+#include <string.h>
+#include <pthread.h>
+
+#define MIB (1024 * 1024)
+
+static void *usa_muito(void *arg) {
+    (void)arg;
+    char grande[12 * MIB];                    // variável local de 12 MiB
+    memset(grande, 1, sizeof grande);
+    printf("usei %zu MiB de pilha\n", sizeof grande / MIB);
+    return NULL;
+}
+
+int main(void) {
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);                            // ① valores padrão
+    int erro = pthread_attr_setstacksize(&attr, 16 * MIB);   // ② muda só a pilha
+    if (erro != 0) { fprintf(stderr, "erro: %s\n", strerror(erro)); return 1; }
+
+    pthread_t t;
+    erro = pthread_create(&t, &attr, usa_muito, NULL);   // ③ no lugar do NULL
+    pthread_attr_destroy(&attr);                         // ④ já pode descartar
+    if (erro != 0) { fprintf(stderr, "erro: %s\n", strerror(erro)); return 1; }
+
+    pthread_join(t, NULL);
+    return 0;
+}
+```
+
+- **①** Sem o `init`, o `attr` tem lixo.
+- **②** Pede 16 MiB. As outras configurações continuam no padrão.
+- **③** O `&attr` entra onde antes ia `NULL`.
+- **④** Descartar o `attr` não afeta a thread, que já foi criada.
+
+```
+usei 12 MiB de pilha
+```
+
+Trocando `&attr` por `NULL`, o mesmo programa deu **`Segmentation fault`**: 12 MiB não cabem nos 8 MiB padrão.
+
+| Situação | O que fazer |
+|---|---|
+| recursão profunda ou arrays locais grandes | **aumentar** (ou usar `malloc`, que costuma ser melhor) |
+| centenas ou milhares de threads | **diminuir**, por exemplo para 256 KiB, porque cada uma reserva a sua |
+
+O mínimo aqui é 16 KiB (`PTHREAD_STACK_MIN`); abaixo disso, a função devolve erro. No Linux, o padrão vem do limite `ulimit -s`, então pode ser outro na sua máquina.
+
+### Modo: *joinable* ou *detached*
+
+| | ***joinable*** (padrão) | ***detached*** |
+|---|---|---|
+| Alguém espera com `join`? | **sim, é obrigatório** | não, e nem pode |
+| Quem libera os recursos | o `pthread_join` | ela mesma, ao terminar |
+| Dá para receber o resultado? | sim | não |
+| Use para | tarefas cujo resultado importa | tarefas "dispare e esqueça" |
+
+Uma thread *joinable* sem `join` é como um processo **zumbi** ([[Processos em C]]): terminou, mas ainda ocupa memória. Num servidor que cria uma por cliente, isso se acumula, e o modo *detached* resolve.
+
+```c
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <pthread.h>
+
+static void *grava_log(void *arg) {
+    (void)arg;
+    printf("[thread] gravando o log\n");
+    return NULL;                              // ao terminar, se limpa sozinha
+}
+
+int main(void) {
+    pthread_attr_t attr;
+    pthread_attr_init(&attr);
+    pthread_attr_setdetachstate(&attr, PTHREAD_CREATE_DETACHED);
+
+    pthread_t t;
+    int erro = pthread_create(&t, &attr, grava_log, NULL);
+    pthread_attr_destroy(&attr);
+    if (erro != 0) { fprintf(stderr, "erro: %s\n", strerror(erro)); return 1; }
+
+    printf("[main]   sigo sem esperar\n");
+    sleep(1);                                 // só para o programa não acabar antes
+    return 0;
+}
+```
+
+```
+[main]   sigo sem esperar
+[thread] gravando o log
+```
+
+- Tentar `pthread_join` numa thread *detached* é erro.
+- Ela **não** sobrevive ao programa: se o `main` terminar, morre junto. Por isso o `sleep` no exemplo.
+- Para uma thread já criada, `pthread_detach(t)` tem o mesmo efeito e dispensa o `attr`.
+
+### Prioridade
+
+Serve para sistemas de **tempo real**, como áudio e controle de máquinas, em que uma tarefa não pode atrasar. Também é preciso chamar `pthread_attr_setinheritsched(&attr, PTHREAD_EXPLICIT_SCHED)`, senão a configuração é ignorada. No teste, um usuário comum recebeu `Operation not permitted`: exige permissão especial. Em programas comuns, deixe o sistema decidir.
 
 ---
 
@@ -282,6 +465,7 @@ esperado 4000000, obtido 4000000
 Regras:
 
 - **Todo** acesso à variável compartilhada usa a **mesma** trava. Uma thread que não trava reabre o problema.
+- **A trava não conhece a variável.** Ela só faz esperar quem também chama `lock`. Testamos um `contador++` no `main`, **sem** a trava, enquanto as threads rodavam: em 63 de 200 execuções, uma soma se perdeu.
 - Quem fecha, abre, inclusive antes de um `return` no meio da função.
 - Deixe dentro da trava só o necessário: enquanto uma thread a segura, as outras param.
 
@@ -351,6 +535,17 @@ esperando...
 recebi 42
 ```
 
+Quem está com a trava em cada momento:
+
+| Tempo | `main` | produtor | Trava com |
+|---|---|---|---|
+| 0 s | `lock`, vê `pronto = 0` | no `sleep` | `main` |
+| 0 s | `cond_wait`: solta a trava e dorme | no `sleep` | ninguém |
+| 1 s | dormindo | `lock`, `pronto = 1`, `signal`, `unlock` | produtor |
+| 1 s | acorda, pega a trava, testa de novo e sai do `while` | terminou | `main` |
+
+Se o produtor terminar **antes**, o `main` encontra `pronto = 1`, nem entra no laço e não dorme. Sem a variável `pronto`, ele esperaria para sempre por um aviso que já passou.
+
 **Por que `while` e não `if`?** Porque a thread pode acordar **sem aviso** (o POSIX permite), ou outra pode ter pego o dado antes. O `while` confere de novo antes de continuar.
 
 ---
@@ -367,6 +562,16 @@ Algumas funções da biblioteca guardam dados internos numa variável única. Du
 
 O `_r` vem de *reentrant*. A diferença é que **você** fornece a variável onde o dado fica guardado, uma para cada thread. O `printf` pode ser usado: ele tem uma trava interna, embora as linhas de threads diferentes possam sair em qualquer ordem.
 
+## Outras formas de criar threads
+
+O pthreads é o mais usado em C no Linux e no macOS, mas não é o único. Os conceitos são os mesmos:
+
+| Forma | Onde funciona | Criar uma thread |
+|---|---|---|
+| **`<threads.h>`** (C11) | faz parte do C, mas é opcional (o macOS não tem) | `thrd_create(&t, f, arg);` |
+| **API do Windows** | só Windows | `CreateThread(NULL, 0, f, arg, 0, NULL);` |
+| **OpenMP** | compiladores com suporte (`gcc -fopenmp`) | `#pragma omp parallel for`, antes do laço |
+
 ---
 
 # 🧯 8. Erros comuns
@@ -376,6 +581,9 @@ O `_r` vem de *reentrant*. A diferença é que **você** fornece a variável ond
 | Esquecer o `pthread_join` | o `main` acaba e mata as threads | um `join` por thread |
 | Passar `&i` do laço | as threads leem valores trocados | um array, um item por thread |
 | Passar o endereço de uma local que já saiu de escopo | lixo ou `Segmentation fault` | variável que dure, ou `malloc` |
+| Array local enorme ou recursão profunda | `Segmentation fault`: estourou a pilha | `malloc`, ou `pthread_attr_setstacksize` |
+| Usar um `pthread_attr_t` sem `init` | configurações com lixo | `pthread_attr_init(&attr)` primeiro |
+| Nem `join` nem *detached* | a memória da thread nunca é liberada | escolher um dos dois |
 | Mexer em variável compartilhada sem trava | resultado errado, às vezes | `mutex` em **todos** os acessos |
 | `return` sem dar `unlock` | as outras esperam para sempre | soltar a trava em todos os caminhos |
 | Travar duas vezes na mesma thread | ela espera por si mesma | uma vez só |
@@ -390,6 +598,7 @@ O `_r` vem de *reentrant*. A diferença é que **você** fornece a variável ond
 - ***Thread*** = linha de execução dentro do processo; todas dividem globais, *heap* e arquivos, e cada uma tem as suas variáveis locais
 - **`pthread_create`** cria e **não espera**; **`pthread_join`** espera; retornam `0` ou o código do erro
 - A função da thread recebe **um** `void *`; para mais dados, passe uma struct, **uma por thread**
+- **`pthread_attr_t`** guarda as configurações: `init`, `set...`, passa no `create`, `destroy`; as mais úteis são o **tamanho da pilha** e o modo ***detached*** (não precisa de `join`)
 - **Condição de corrida:** `contador++` são três passos, e as threads se cruzam no meio (deu 2 milhões em vez de 4)
 - **`-fsanitize=thread`** encontra esses erros
 - **`mutex`**: uma thread por vez na região crítica; a mesma trava em todos os acessos
