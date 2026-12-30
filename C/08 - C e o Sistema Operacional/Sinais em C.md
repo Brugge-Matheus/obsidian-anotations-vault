@@ -98,7 +98,45 @@ Há três reações possíveis:
 | **ignorar** | `signal(SIGTERM, SIG_IGN);`      | o sinal é descartado   |
 | **tratar**  | `sigaction(SIGTERM, &sa, NULL);` | roda uma função sua    |
 
-## 3.1 Tratar com `sigaction`
+## 3.1 A `struct sigaction`: a ficha com as instruções
+
+Para dizer ao sistema como reagir, você preenche uma **ficha** e a entrega à função `sigaction`. Essa ficha é uma struct ([[Structs em C]]) que **já vem pronta** em `<signal.h>`. Por isso você a usa sem nunca tê-la criado. Simplificada, ela é assim:
+
+```c
+struct sigaction {
+    void     (*sa_handler)(int);    // qual função chamar
+    sigset_t   sa_mask;             // quais sinais segurar enquanto ela roda
+    int        sa_flags;            // opções extras
+};
+```
+
+| Campo | O que você põe | Sintaxe | Se deixar zerado |
+|---|---|---|---|
+| **`sa_handler`** | o nome da sua função, ou `SIG_IGN`, ou `SIG_DFL` | `sa.sa_handler = trata;` | reação padrão |
+| **`sa_mask`** | outros sinais que devem esperar o tratador acabar | `sigaddset(&sa.sa_mask, SIGTERM);` | só o próprio sinal espera |
+| **`sa_flags`** | opções somadas com `\|` | `sa.sa_flags = SA_RESTART;` | nenhuma opção |
+
+Na maioria dos programas, você só preenche o **`sa_handler`** e deixa o resto zerado. (`SA_RESTART` aparece na seção 6.2.)
+
+**O nome confunde porque há duas coisas chamadas `sigaction`:** a **struct** (a ficha) e a **função** (quem recebe a ficha). A palavra `struct` na frente mostra qual é qual:
+
+```c
+struct sigaction sa = {0};         // STRUCT: cria uma ficha chamada "sa"
+sa.sa_handler = trata;             //         preenche um campo
+sigaction(SIGUSR1, &sa, NULL);     // FUNÇÃO: entrega a ficha ao sistema
+```
+
+**E o `= {0}`?** Uma variável local nasce com lixo da memória. O `= {0}` cria a ficha com **todos os campos zerados**. Sem ele, `sa_mask` e `sa_flags` teriam valores aleatórios, e o programa poderia se comportar de forma estranha.
+
+Os três argumentos da função:
+
+| Argumento | O que é |
+|---|---|
+| `SIGUSR1` | para qual sinal vale a ficha |
+| `&sa` | o endereço da ficha preenchida |
+| `NULL` | onde guardar a ficha **anterior**, se você quiser restaurá-la depois; `NULL` = não preciso |
+
+## 3.2 Um programa completo
 
 ```c
 #include <stdio.h>
@@ -111,7 +149,7 @@ static void trata(int sinal) {                // ② o tratador
 }
 
 int main(void) {
-    struct sigaction sa = {0};                // ③ zera todos os campos
+    struct sigaction sa = {0};                // ③ ficha zerada
     sa.sa_handler = trata;                    // ④ qual função chamar
     if (sigaction(SIGUSR1, &sa, NULL) == -1) { perror("sigaction"); return 1; }   // ⑤
 
@@ -122,21 +160,22 @@ int main(void) {
 }
 ```
 
-- **①** Uma variável global que o tratador muda e o `main` lê. O tipo é explicado na seção 4.
-- **②** O tratador recebe o número do sinal e não devolve nada.
-- **③** `sigaction` é o nome da função **e** da struct que ela recebe. O `= {0}` zera os campos que não usamos.
-- **④** O campo `sa_handler` guarda a função a chamar ([[Funções e Ponteiros em C]]).
-- **⑤** Instala: "quando chegar `SIGUSR1`, chame `trata`". O `NULL` diz que não queremos saber a reação anterior.
-- **⑥** O sinal interrompe o `main`, o `trata` roda e o `main` continua da linha seguinte.
+- **①** Uma variável global que o tratador muda e o `main` lê. A seção 4.1 explica cada palavra dessa declaração.
+- **②** O tratador é uma função comum. Ela **sempre** recebe um `int` (o número do sinal) e não devolve nada.
+- **③** e **④** Cria a ficha e diz qual função chamar. É `trata`, **sem parênteses**: estamos entregando a função, não chamando ([[Funções e Ponteiros em C]]).
+- **⑤** Entrega a ficha: "quando chegar `SIGUSR1`, chame `trata`". Nada roda ainda.
+- **⑥** O sinal chega: o `main` é interrompido, o sistema chama `trata(10)`, e o `main` continua da linha seguinte.
 
 ```
 antes:  0
 depois: 10
 ```
 
+Repare que **você nunca chama `trata`**. Quem chama é o sistema, na hora em que o sinal chega.
+
 **`sigaction` ou `signal`?** Para um tratador seu, `sigaction`: a `signal` se comporta diferente em cada sistema. Para `SIG_IGN` e `SIG_DFL`, a `signal` serve bem.
 
-## 3.2 Ignorar, e o que não dá para ignorar
+## 3.3 Ignorar, e o que não dá para ignorar
 
 ```c
 #include <stdio.h>
@@ -183,7 +222,26 @@ As permitidas são chamadas *async-signal-safe*, e a lista está em `man 7 signa
 
 **A receita: o tratador só levanta uma bandeira, e o `main` faz o trabalho.**
 
-## 4.1 Por que `volatile sig_atomic_t`?
+## 4.1 A bandeira: `static volatile sig_atomic_t`
+
+Esta declaração tem quatro partes, e só **uma** delas é o tipo:
+
+```c
+static volatile sig_atomic_t acabou = 0;
+```
+
+| Parte | O que é | O que faz |
+|---|---|---|
+| `static` | modificador | a variável só é visível neste arquivo ([[Sintaxe, Blocos e Escopo em C]]) |
+| **`volatile`** | **modificador** | obriga o programa a **ler a memória toda vez** |
+| **`sig_atomic_t`** | **o tipo** | um inteiro (aqui, um `int`) lido e gravado de uma vez só |
+| `acabou` | o nome | |
+
+`volatile` **não é um tipo**: é um aviso ao compilador, como o `const`. Você o põe na frente de um tipo qualquer: `volatile int x;`.
+
+### O que o `volatile` resolve
+
+Este programa espera um segundo. O `alarm(1)` pede um `SIGALRM`, e o laço gira até o tratador mudar a bandeira:
 
 ```c
 #include <stdio.h>
@@ -209,19 +267,36 @@ int main(void) {
 }
 ```
 
-O `alarm(1)` pede um `SIGALRM` para daqui a 1 segundo. O laço espera a bandeira mudar, e o programa imprime `o tempo acabou`.
+Com o `volatile`, ele imprime `o tempo acabou`. Troque a declaração por `static int acabou = 0;`, compile com `gcc -O2`, e ele **nunca termina**.
 
-Trocando a declaração por `static int acabou = 0;`:
+O motivo é que o `-O2` manda o compilador deixar o programa mais rápido, e ler a memória é lento. Ele olha o laço e raciocina: "nada aqui dentro muda `acabou`, então basta ler uma vez". Ele não sabe que o **sistema** vai chamar `trata` no meio.
+
+```
+você escreveu:                  sem volatile, vira:           com volatile, continua:
+
+while (!acabou) { }             leia acabou UMA vez           repita:
+                                se for 0:                        leia acabou
+                                    repita para sempre           se não for 0, saia
+```
+
+É o que apareceu no código de máquina gerado: sem `volatile`, o laço virou uma instrução que pula para si mesma, sem olhar a variável.
+
+É como conferir se chegou carta. Sem `volatile`, você olha a caixa de correio uma vez, vê que está vazia e conclui que vai estar vazia para sempre. Com `volatile`, olha de novo a cada vez.
 
 | Compilado com | `static int` | `static volatile sig_atomic_t` |
 |---|---|---|
-| `gcc -O0` | funciona | funciona |
+| `gcc -O0` (sem otimizar) | funciona | funciona |
 | `gcc -O2` | **nunca termina** | funciona |
 
-O compilador vê um laço que não altera `acabou` e conclui que ela nunca muda. Ao otimizar, lê a variável uma vez só ([[O Compilador]]).
+O perigo é esse: o erro não aparece enquanto você testa sem otimização ([[O Compilador]]).
 
-- **`volatile`** obriga a reler a memória a cada volta.
-- **`sig_atomic_t`** é um inteiro que é lido e gravado de uma vez só, sem ficar pela metade.
+**Quando usar `volatile`?** Quando a variável muda **por fora** do código que o compilador enxerga: num tratador de sinal ou num registrador de hardware ([[Campos de Bits e Máscaras em C]]).
+
+> ⚠️ `volatile` **não serve para threads**. Ele obriga a reler, mas não impede que duas threads se cruzem no meio de um `contador++`. Para isso existe o `mutex` ([[Threads em C (pthreads)]]).
+
+### E o `sig_atomic_t`?
+
+Um valor grande pode ser gravado em duas etapas em alguns processadores. Se o sinal chegasse entre elas, o programa leria metade do valor novo e metade do antigo. O `sig_atomic_t`, também definido em `<signal.h>`, é um inteiro que **garantidamente** é gravado de uma vez. Use-o só para valores pequenos, como `0` e `1`.
 
 ---
 
@@ -320,6 +395,7 @@ Se um sinal chega enquanto o programa espera num `read`, ele pode devolver `-1` 
 | Erro | Efeito | Correção |
 |---|---|---|
 | `printf` ou `malloc` no tratador | trava de vez em quando | só levantar a bandeira |
+| Escrever `sa.sa_handler = trata();` | não compila: os parênteses tentam chamar a função | `sa.sa_handler = trata;`, sem parênteses |
 | Bandeira sem `volatile` | laço infinito com `-O2` | `static volatile sig_atomic_t` |
 | Struct `sigaction` sem zerar | comportamento imprevisível | `struct sigaction sa = {0};` |
 | Tentar tratar `SIGKILL` | `sigaction` devolve `-1` | impossível: trate o `SIGTERM` |
@@ -334,8 +410,9 @@ Se um sinal chega enquanto o programa espera num `read`, ele pode devolver `-1` 
 - **Sinal** = aviso com um número, que chega a qualquer momento; a reação padrão quase sempre é **terminar**
 - **Enviar:** `kill(pid, sinal)`, `raise(sinal)`, `alarm(segundos)`
 - **Reagir:** padrão (`SIG_DFL`), ignorar (`SIG_IGN`) ou um tratador seu, com **`sigaction`**
+- **`struct sigaction`** é uma ficha pronta de `<signal.h>`: zere com `= {0}`, preencha `sa_handler` e entregue à função `sigaction`
 - No tratador, **só levante uma bandeira** `static volatile sig_atomic_t`; nada de `printf` ou `malloc`
-- Sem `volatile`, o laço que espera a bandeira **não termina** com `-O2`
+- **`volatile`** não é um tipo: é um modificador que obriga a **reler a memória** toda vez. Sem ele, o laço que espera a bandeira **não termina** com `-O2`
 - **Encerrar com cuidado:** trate `SIGINT` e `SIGTERM`, confira a bandeira no laço e limpe tudo fora do tratador
 - **`SIGKILL`** e **`SIGSTOP`** não podem ser tratados nem ignorados
 - **`SIGPIPE`**: ignore-o e trate o erro `EPIPE` no `write`
@@ -350,7 +427,8 @@ Se um sinal chega enquanto o programa espera num `read`, ele pode devolver `-1` 
 - [[Threads em C (pthreads)]] — quem recebe o sinal quando há threads
 - [[Tratamento de Erros em C]] — `errno`, `EINTR` e `EPIPE`
 - [[stdlib e Utilitários em C]] — `abort` e `exit`
-- [[Campos de Bits e Máscaras em C]] — mais sobre o `volatile`
+- [[Campos de Bits e Máscaras em C]] e [[Variáveis e Constantes em C]] — mais sobre o `volatile`
+- [[Structs em C]] e [[Funções e Ponteiros em C]] — a `struct sigaction` e o campo que guarda uma função
 - [[O Compilador]] — as otimizações do `-O2`
 - [[Erros Clássicos de Memória em C]] — a causa do `SIGSEGV`
 - [[Hardware de Proteção]] — como o acesso inválido é detectado
