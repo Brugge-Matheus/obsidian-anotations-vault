@@ -13,7 +13,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "C/08 - C e o Sistema Operacional/Threads em C (pthreads).md",
+                "file": "C/08 - C e o Sistema Operacional/Sinais em C.md",
                 "mode": "source",
                 "source": false,
                 "backlinks": null,
@@ -21,7 +21,7 @@
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "Threads em C (pthreads)"
+              "title": "Sinais em C"
             }
           },
           {
@@ -39,23 +39,6 @@
               },
               "icon": "lucide-file",
               "title": "Utilização de Threads"
-            }
-          },
-          {
-            "id": "7198ba978370d2ab",
-            "type": "leaf",
-            "state": {
-              "type": "markdown",
-              "state": {
-                "file": "C/MOC - C.md",
-                "mode": "source",
-                "source": false,
-                "backlinks": null,
-                "propertiesDisplay": null,
-                "inlineTitle": null
-              },
-              "icon": "lucide-file",
-              "title": "MOC - C"
             }
           }
         ]
@@ -117,7 +100,8 @@
       }
     ],
     "direction": "horizontal",
-    "width": 300
+    "width": 300,
+    "collapsed": true
   },
   "right": {
     "id": "369de5b4728c2e4c",
@@ -236,6 +220,7 @@
     "C/MOC - C.md",
     "C/08 - C e o Sistema Operacional/Threads em C (pthreads).md",
     "Sistemas Operacionais/Processos e Threads/Utilização de Threads.md",
+    "C/05 - Tipos Compostos/Structs em C.md",
     "Sistemas Operacionais/MOC - Sistemas Operacionais.md",
     "Sistemas Operacionais/Processos e Threads/Implementando Threads em User Space.md",
     "Sistemas Operacionais/Processos e Threads/Threads POSIX.md",
@@ -258,7 +243,6 @@
     "C/06 - Pré-processador e Modularização/Bibliotecas Estáticas e Dinâmicas em C.md",
     "Algoritmos e Estruturas de Dados/Estruturas Lineares/Pilha (Stack).md",
     "Algoritmos e Estruturas de Dados/Estruturas Lineares/Linked Lists.md",
-    "C/06 - Pré-processador e Modularização/Pré-processador em C.md",
     "C/05 - Tipos Compostos",
     "C/04 - Ponteiros e Memória",
     "C/03 - Arrays, Strings e Funções",

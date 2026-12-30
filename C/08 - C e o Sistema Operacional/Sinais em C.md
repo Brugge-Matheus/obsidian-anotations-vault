@@ -19,17 +19,17 @@ source: "POSIX.1-2017 (signal.h, sigaction, kill, raise, alarm); páginas man si
 
 É a **campainha** tocando enquanto você cozinha: você para, atende e volta para o fogão. A função que "atende" se chama **tratador** (*handler*).
 
-| Sinal | Nº | Quando chega | Se você não fizer nada |
-|---|---|---|---|
-| **`SIGINT`** | 2 | `Ctrl+C` | o programa termina |
-| **`SIGTERM`** | 15 | alguém pede para encerrar (`kill <pid>`) | termina |
-| **`SIGKILL`** | 9 | alguém força o fim (`kill -9 <pid>`) | termina, **sem escolha** |
-| **`SIGSEGV`** | 11 | acesso inválido à memória | termina |
-| `SIGABRT` | 6 | o programa chamou `abort()` | termina |
-| `SIGALRM` | 14 | o alarme venceu | termina |
-| `SIGPIPE` | 13 | escreveu num *pipe* sem leitor | termina |
-| `SIGCHLD` | 17 | um filho terminou | nada |
-| `SIGUSR1` | 10 | livre, para o que você quiser | termina |
+| Sinal         | Nº  | Quando chega                             | Se você não fizer nada   |
+| ------------- | --- | ---------------------------------------- | ------------------------ |
+| **`SIGINT`**  | 2   | `Ctrl+C`                                 | o programa termina       |
+| **`SIGTERM`** | 15  | alguém pede para encerrar (`kill <pid>`) | termina                  |
+| **`SIGKILL`** | 9   | alguém força o fim (`kill -9 <pid>`)     | termina, **sem escolha** |
+| **`SIGSEGV`** | 11  | acesso inválido à memória                | termina                  |
+| `SIGABRT`     | 6   | o programa chamou `abort()`              | termina                  |
+| `SIGALRM`     | 14  | o alarme venceu                          | termina                  |
+| `SIGPIPE`     | 13  | escreveu num *pipe* sem leitor           | termina                  |
+| `SIGCHLD`     | 17  | um filho terminou                        | nada                     |
+| `SIGUSR1`     | 10  | livre, para o que você quiser            | termina                  |
 
 Use sempre os **nomes**: os números mudam entre sistemas.
 
@@ -92,11 +92,11 @@ No terminal, o equivalente é `kill 1234`, que envia `SIGTERM` ao processo 1234.
 
 Há três reações possíveis:
 
-| Reação | Sintaxe | Efeito |
-|---|---|---|
-| **padrão** | `signal(SIGTERM, SIG_DFL);` | a da tabela da seção 1 |
-| **ignorar** | `signal(SIGTERM, SIG_IGN);` | o sinal é descartado |
-| **tratar** | `sigaction(SIGTERM, &sa, NULL);` | roda uma função sua |
+| Reação      | Sintaxe                          | Efeito                 |
+| ----------- | -------------------------------- | ---------------------- |
+| **padrão**  | `signal(SIGTERM, SIG_DFL);`      | a da tabela da seção 1 |
+| **ignorar** | `signal(SIGTERM, SIG_IGN);`      | o sinal é descartado   |
+| **tratar**  | `sigaction(SIGTERM, &sa, NULL);` | roda uma função sua    |
 
 ## 3.1 Tratar com `sigaction`
 

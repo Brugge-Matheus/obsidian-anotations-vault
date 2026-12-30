@@ -503,7 +503,7 @@ static void *produtor(void *arg) {
     sleep(1);                                 // finge que demorou
     pthread_mutex_lock(&trava);
     dado = 42;
-    pronto = 1;                               // ① muda a condição...
+    pronto = 1;            k                   // ① muda a condição...
     pthread_cond_signal(&aviso);              // ② ...e avisa quem dorme
     pthread_mutex_unlock(&trava);
     return NULL;
