@@ -31,14 +31,14 @@ Servem para usar vários núcleos do processador, ou para uma parte do programa 
 
 ## As funções desta nota
 
-| Função | O que faz | Sintaxe |
-|---|---|---|
-| **`pthread_create`** | cria uma thread | `pthread_create(&t, NULL, funcao, &dado);` |
-| **`pthread_join`** | espera a thread terminar | `pthread_join(t, NULL);` |
-| **`pthread_mutex_lock`** | fecha a trava, ou espera por ela | `pthread_mutex_lock(&trava);` |
-| **`pthread_mutex_unlock`** | abre a trava | `pthread_mutex_unlock(&trava);` |
-| **`pthread_cond_wait`** | dorme até receber um aviso | `pthread_cond_wait(&aviso, &trava);` |
-| **`pthread_cond_signal`** | avisa uma thread que dorme | `pthread_cond_signal(&aviso);` |
+| Função                     | O que faz                        | Sintaxe                                    |
+| -------------------------- | -------------------------------- | ------------------------------------------ |
+| **`pthread_create`**       | cria uma thread                  | `pthread_create(&t, NULL, funcao, &dado);` |
+| **`pthread_join`**         | espera a thread terminar         | `pthread_join(t, NULL);`                   |
+| **`pthread_mutex_lock`**   | fecha a trava, ou espera por ela | `pthread_mutex_lock(&trava);`              |
+| **`pthread_mutex_unlock`** | abre a trava                     | `pthread_mutex_unlock(&trava);`            |
+| **`pthread_cond_wait`**    | dorme até receber um aviso       | `pthread_cond_wait(&aviso, &trava);`       |
+| **`pthread_cond_signal`**  | avisa uma thread que dorme       | `pthread_cond_signal(&aviso);`             |
 
 Todas vêm de `<pthread.h>` e retornam **`0`** se deu certo, ou **o próprio código do erro**. Diferente das chamadas de sistema, **não** devolvem `-1` nem usam `errno`.
 
@@ -80,12 +80,12 @@ v = 42
 
 Os quatro argumentos de `pthread_create(&t, NULL, dobra, &v)`:
 
-| Argumento | O que é |
-|---|---|
-| `&t` | onde guardar o identificador da thread |
-| `NULL` | configurações (`NULL` = as padrão) |
-| `dobra` | a função que ela vai rodar ([[Funções e Ponteiros em C]]) |
-| `&v` | o dado entregue à função |
+| Argumento | O que é                                                   |
+| --------- | --------------------------------------------------------- |
+| `&t`      | onde guardar o identificador da thread                    |
+| `NULL`    | configurações (`NULL` = as padrão)                        |
+| `dobra`   | a função que ela vai rodar ([[Funções e Ponteiros em C]]) |
+| `&v`      | o dado entregue à função                                  |
 
 > ⚠️ Sem o `pthread_join`, o `main` pode terminar primeiro. Quando o `main` termina, o programa acaba e **mata as threads** no meio do trabalho.
 
@@ -141,11 +141,11 @@ thread 3 devolveu 30
 
 # 🗂️ 3. O que é compartilhado
 
-| Compartilhado por todas | Um para cada thread |
-|---|---|
+| Compartilhado por todas      | Um para cada thread        |
+| ---------------------------- | -------------------------- |
 | variáveis globais e `static` | variáveis locais (a pilha) |
-| memória do `malloc` | `errno` |
-| arquivos abertos | variáveis `_Thread_local` |
+| memória do `malloc`          | `errno`                    |
+| arquivos abertos             | variáveis `_Thread_local`  |
 
 ```c
 #include <stdio.h>

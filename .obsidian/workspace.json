@@ -13,7 +13,7 @@
             "state": {
               "type": "markdown",
               "state": {
-                "file": "C/08 - C e o Sistema Operacional/Processos em C.md",
+                "file": "C/08 - C e o Sistema Operacional/Threads em C (pthreads).md",
                 "mode": "source",
                 "source": false,
                 "backlinks": null,
@@ -21,16 +21,16 @@
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "Processos em C"
+              "title": "Threads em C (pthreads)"
             }
           },
           {
-            "id": "9cc8628ad5c402b5",
+            "id": "c583aad3e8e6a71c",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "C/03 - Arrays, Strings e Funções/Funções em C.md",
+                "file": "Sistemas Operacionais/Processos e Threads/Utilização de Threads.md",
                 "mode": "source",
                 "source": false,
                 "backlinks": null,
@@ -38,7 +38,24 @@
                 "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "Funções em C"
+              "title": "Utilização de Threads"
+            }
+          },
+          {
+            "id": "7198ba978370d2ab",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "C/MOC - C.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "MOC - C"
             }
           }
         ]
@@ -216,13 +233,22 @@
   },
   "active": "474885012ed3a0b4",
   "lastOpenFiles": [
-    "C/03 - Arrays, Strings e Funções/Funções em C.md",
-    "C/08 - C e o Sistema Operacional/Processos em C.md",
-    "Docker/Fundamentos/Processo raiz (PID 1).md",
     "C/MOC - C.md",
+    "C/08 - C e o Sistema Operacional/Threads em C (pthreads).md",
+    "Sistemas Operacionais/Processos e Threads/Utilização de Threads.md",
+    "Sistemas Operacionais/MOC - Sistemas Operacionais.md",
+    "Sistemas Operacionais/Processos e Threads/Implementando Threads em User Space.md",
+    "Sistemas Operacionais/Processos e Threads/Threads POSIX.md",
+    "Sistemas Operacionais/Processos e Threads/Barreiras.md",
+    "Sistemas Operacionais/Processos e Threads/O Modelo Clássico de Thread.md",
+    "Sistemas Operacionais/Processos e Threads/Mutexes.md",
+    "C/03 - Arrays, Strings e Funções/Strings em C.md",
+    "C/08 - C e o Sistema Operacional/Processos em C.md",
+    "C/05 - Tipos Compostos/Enums e typedef em C.md",
+    "C/03 - Arrays, Strings e Funções/Funções em C.md",
+    "Docker/Fundamentos/Processo raiz (PID 1).md",
     "C/07 - Biblioteca Padrão e IO/Entrada e Saída (stdio) em C.md",
     "C/08 - C e o Sistema Operacional/Chamadas de Sistema em C.md",
-    "C/08 - C e o Sistema Operacional/Threads em C (pthreads).md",
     "C/08 - C e o Sistema Operacional/Sinais em C.md",
     "C/08 - C e o Sistema Operacional/Pipes e Sockets em C.md",
     "Docker/MOC - Docker.md",
@@ -233,15 +259,6 @@
     "Algoritmos e Estruturas de Dados/Estruturas Lineares/Pilha (Stack).md",
     "Algoritmos e Estruturas de Dados/Estruturas Lineares/Linked Lists.md",
     "C/06 - Pré-processador e Modularização/Pré-processador em C.md",
-    "C/05 - Tipos Compostos/Operações com Bits em C.md",
-    "C/05 - Tipos Compostos/Campos de Bits e Máscaras em C.md",
-    "C/04 - Ponteiros e Memória/Funções e Ponteiros em C.md",
-    "Sistemas Operacionais/MOC - Sistemas Operacionais.md",
-    "Nginx/Fundamentos/Socket.md",
-    "C/07 - Biblioteca Padrão e IO/Arquivos em C.md",
-    "C/03 - Arrays, Strings e Funções/Strings em C.md",
-    "C/05 - Tipos Compostos/Enums e typedef em C.md",
-    "file:/home/brugge-matheus/erp-services/services/nf-service/docs/CONTRATO_COBRANCA_PAGAMENTOS_NFE.md",
     "C/05 - Tipos Compostos",
     "C/04 - Ponteiros e Memória",
     "C/03 - Arrays, Strings e Funções",
