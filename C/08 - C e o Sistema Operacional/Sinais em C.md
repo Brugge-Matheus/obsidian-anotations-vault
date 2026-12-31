@@ -35,14 +35,14 @@ Use sempre os **nomes**: os números mudam entre sistemas.
 
 ## As funções desta nota
 
-| Função | O que faz | Sintaxe | Retorna |
-|---|---|---|---|
-| **`kill`** | envia um sinal a um processo | `kill(pid, SIGTERM);` | `0`, ou `-1` |
-| **`raise`** | envia a si mesmo | `raise(SIGUSR1);` | `0`, ou outro valor se falhar |
-| **`alarm`** | agenda um `SIGALRM` | `alarm(5);` | segundos que faltavam do alarme anterior |
-| **`pause`** | dorme até chegar um sinal | `pause();` | `-1`, depois que um tratador rodou |
-| **`sigaction`** | define como reagir | `sigaction(SIGINT, &sa, NULL);` | `0`, ou `-1` |
-| **`signal`** | forma antiga e curta | `signal(SIGINT, SIG_IGN);` | a reação anterior, ou `SIG_ERR` |
+| Função          | O que faz                    | Sintaxe                         | Retorna                                  |
+| --------------- | ---------------------------- | ------------------------------- | ---------------------------------------- |
+| **`kill`**      | envia um sinal a um processo | `kill(pid, SIGTERM);`           | `0`, ou `-1`                             |
+| **`raise`**     | envia a si mesmo             | `raise(SIGUSR1);`               | `0`, ou outro valor se falhar            |
+| **`alarm`**     | agenda um `SIGALRM`          | `alarm(5);`                     | segundos que faltavam do alarme anterior |
+| **`pause`**     | dorme até chegar um sinal    | `pause();`                      | `-1`, depois que um tratador rodou       |
+| **`sigaction`** | define como reagir           | `sigaction(SIGINT, &sa, NULL);` | `0`, ou `-1`                             |
+| **`signal`**    | forma antiga e curta         | `signal(SIGINT, SIG_IGN);`      | a reação anterior, ou `SIG_ERR`          |
 
 `alarm` e `pause` vêm de `<unistd.h>`; as outras, de `<signal.h>`.
 
