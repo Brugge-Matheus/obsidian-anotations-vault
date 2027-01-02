@@ -10,19 +10,61 @@ source: "POSIX.1-2017 (pipe, mkfifo, socket, bind, listen, accept, connect, send
 
 📚 **Referência:** `man 2 pipe`, `man 7 pipe`, `man 2 socket`, `man 7 tcp`, POSIX.1-2017 e experimentos reais com `gcc` 13.3 em Linux x86-64 | Anterior: [[Sinais em C]] | Próxima: *C por Dentro* (módulo 09) | Teoria de redes em [[TCP-IP]] e [[Fundamentos do Modelo OSI]]
 
-> 🧭 **Como ler esta nota:** processos não enxergam a memória uns dos outros ([[Processos em C]]). Para trocar dados, usam um canal. O ***pipe*** liga processos da **mesma máquina** (seções 2 e 3); o ***socket*** liga também máquinas diferentes, **pela rede** (seções 4 e 5). Os dois são descritores de arquivo, como em [[Chamadas de Sistema em C]]. Cada exemplo é um programa completo: salve como `teste.c` e rode com `gcc -Wall teste.c -o teste && ./teste`.
+> 🧭 **Como ler esta nota:** processos não enxergam a memória uns dos outros ([[Processos em C]]). Para trocar dados, usam um canal. A seção 1 explica o que são e compara os dois. O ***pipe*** está nas seções 2 e 3. O ***socket*** está na 4 (tipos e funções), na 5 (pela rede) e na 6 (dentro da mesma máquina). Os dois são descritores de arquivo, como em [[Chamadas de Sistema em C]]. Cada exemplo é um programa completo: salve como `teste.c` e rode com `gcc -Wall teste.c -o teste && ./teste`.
 
 ---
 
-# 🗣️ 1. As formas de conversar
+# 🗣️ 1. O que são e qual a diferença
 
-| Canal | Direção | Liga | Sintaxe para criar |
+Dois processos não podem ler a memória um do outro. Quando precisam trocar dados, pedem ao kernel um **canal**: um escreve, o kernel guarda, o outro lê. Isso se chama **comunicação entre processos**, ou **IPC** ([[Race Condition]], seção 2.4).
+
+> 💡 ***Pipe*:** um canal de **mão única**. O que um processo escreve numa ponta, outro lê na outra.
+
+> 💡 ***Socket*:** um canal de **mão dupla**. Os dois lados enviam e recebem, e podem estar na mesma máquina ou em máquinas diferentes.
+
+O pipe é um **cano de água**: ela só corre para um lado. O socket é um **telefone**: os dois falam e escutam.
+
+| | Pipe | Socket |
+|---|---|---|
+| **Direção** | uma só | as duas |
+| **Alcance** | mesma máquina | mesma máquina **ou** rede |
+| **Quem participa** | em geral, um escreve e outro lê | um servidor atende vários clientes, cada um no seu canal |
+| **Para criar** | uma chamada | várias (`socket`, `bind`, `listen`...) |
+| **Depois de criado** | `read` e `write` | `read` e `write`, ou `recv` e `send` |
+
+## Os tipos
+
+| Tipo | Liga | Sintaxe para criar | Exemplo de uso real |
 |---|---|---|---|
-| **Pipe** | uma só | pai e filho (ou irmãos) | `pipe(fd);` |
-| **FIFO** | uma só | processos quaisquer da máquina | `mkfifo("/tmp/fila", 0644);` |
-| **Socket** | as duas | qualquer processo, inclusive em outra máquina | `socket(AF_INET, SOCK_STREAM, 0);` |
+| **Pipe anônimo** | pai e filho, ou irmãos | `pipe(fd);` | o `\|` do shell |
+| **FIFO** (pipe com nome) | processos quaisquer da máquina | `mkfifo("/tmp/fila", 0644);` | um script que alimenta outro |
+| **Socket Unix** | processos quaisquer da máquina | `socket(AF_UNIX, SOCK_STREAM, 0);` | Nginx com PHP-FPM, Docker, PostgreSQL local |
+| **Socket de rede, TCP** | máquinas quaisquer | `socket(AF_INET, SOCK_STREAM, 0);` | sites, bancos de dados, SSH |
+| **Socket de rede, UDP** | máquinas quaisquer | `socket(AF_INET, SOCK_DGRAM, 0);` | DNS, chamadas de vídeo, jogos |
 
-Existem outras, como a memória compartilhada ([[Páginas Compartilhadas]]) e os sinais, que avisam mas não levam dados ([[Sinais em C]]).
+Ou seja, **nem todo socket é de rede**: o socket Unix funciona só dentro da máquina.
+
+## Qual usar?
+
+| Você quer | Use |
+|---|---|
+| passar dados do pai para o filho, ou ler a saída de um comando | **pipe** |
+| pai e filho conversando nos dois sentidos | dois pipes, ou `socketpair` (seção 6.2) |
+| programas **independentes** na mesma máquina | **socket Unix** |
+| programas em máquinas diferentes | **socket TCP** |
+| rede, com pressa e tolerando perdas | **socket UDP** |
+
+**E a velocidade?** Medimos uma mensagem de 1 byte indo e voltando entre dois processos da mesma máquina:
+
+| Canal | Ida e volta |
+|---|---|
+| dois pipes | 23 µs |
+| socket Unix | 24 µs |
+| socket TCP em `127.0.0.1` | 29 µs |
+
+Pipe e socket Unix empatam. O TCP demora mais porque os dados passam por todo o código de rede, mesmo sem sair da máquina.
+
+Existem outras formas de IPC, como a memória compartilhada ([[Páginas Compartilhadas]]) e os sinais, que avisam mas não levam dados ([[Sinais em C]]).
 
 ---
 
@@ -271,9 +313,32 @@ Em C, crie com `mkfifo("fila", 0644)` (de `<sys/stat.h>`) e use `open`, `read` e
 
 ---
 
-# 🔌 4. Sockets: conversar pela rede
+# 🔌 4. Sockets: tipos e funções
 
-> 💡 ***Socket*:** uma ponta de uma conexão. Funciona como um telefone: os dois lados falam e escutam ([[Socket]]).
+> 💡 ***Socket*:** uma ponta de um canal de mão dupla. Para o programa, é um descritor de arquivo como outro qualquer ([[Socket]]).
+
+## 4.1 Os tipos: as duas escolhas ao criar
+
+Ao chamar `socket(família, tipo, 0)`, você responde a duas perguntas.
+
+**1. Onde está o outro lado?** É a **família**, que define também o formato do endereço:
+
+| Família | Alcance | O endereço é | Struct |
+|---|---|---|---|
+| **`AF_INET`** | rede, IPv4 | IP + porta: `127.0.0.1` e `8080` | `struct sockaddr_in` |
+| **`AF_INET6`** | rede, IPv6 | IP + porta: `::1` e `8080` | `struct sockaddr_in6` |
+| **`AF_UNIX`** | só a mesma máquina | um caminho: `/tmp/conversa.sock` | `struct sockaddr_un` |
+
+**2. Como os dados viajam?** É o **tipo**:
+
+| Tipo | Na rede é | Como funciona | Parece com |
+|---|---|---|---|
+| **`SOCK_STREAM`** | TCP | precisa conectar antes; tudo chega, e em ordem | uma ligação telefônica |
+| **`SOCK_DGRAM`** | UDP | sem conexão; cada mensagem vai sozinha e pode se perder ou trocar de ordem | cartas no correio |
+
+O terceiro argumento, `0`, significa "o protocolo normal para essa combinação". Os detalhes de TCP e UDP estão em [[Camada de Transporte - 4]].
+
+## 4.2 As funções
 
 Quem espera ligações é o **servidor**; quem liga é o **cliente** ([[Redes Ponto a Ponto e Cliente Servidor]]).
 
@@ -287,11 +352,11 @@ Quem espera ligações é o **servidor**; quem liga é o **cliente** ([[Redes Po
 | **`send`** | os dois | envia bytes | `send(s, buf, n, 0);` | bytes enviados, ou `-1` |
 | **`recv`** | os dois | recebe bytes | `recv(s, buf, sizeof buf, 0);` | bytes recebidos, `0` = o outro fechou, `-1` = erro |
 
-`AF_INET` significa IPv4, e `SOCK_STREAM`, TCP: os bytes chegam todos e em ordem ([[TCP-IP]]). `send` e `recv` são `write` e `read` com um argumento a mais, para opções (`0` = nenhuma).
+Essas são as de um socket com conexão (`SOCK_STREAM`), e valem tanto para a rede quanto para o socket Unix. `send` e `recv` são `write` e `read` com um argumento a mais, para opções (`0` = nenhuma).
 
-## 4.1 O endereço
+## 4.3 O endereço de rede
 
-Um endereço é **IP + porta**. O IP diz qual máquina, e a porta, qual programa dentro dela. `127.0.0.1` é sempre a **própria máquina**, ótimo para testar.
+Na rede, um endereço é **IP + porta** ([[Protocolos e Portas de Comunicação]]). O IP diz qual máquina, e a porta, qual programa dentro dela. `127.0.0.1` é sempre a **própria máquina**, ótimo para testar.
 
 Em C ele fica numa struct ([[Structs em C]]) com três campos:
 
@@ -312,7 +377,7 @@ inet_pton(AF_INET, "127.0.0.1", &end.sin_addr);  // IP, a partir do texto
 
 ---
 
-# 🖥️ 5. Um servidor e um cliente completos
+# 🖥️ 5. Pela rede: um servidor e um cliente TCP
 
 São **dois programas**. O cliente envia um texto, e o servidor devolve em maiúsculas.
 
@@ -452,7 +517,221 @@ $ ./servidor
 
 ---
 
-# 🧯 6. Erros comuns
+# 🏠 6. Os outros sockets
+
+## 6.1 Socket Unix: conversar dentro da máquina
+
+O código é quase igual ao do TCP. Muda só o **endereço**: em vez de IP e porta, é um **caminho de arquivo**.
+
+`servidor.c`:
+
+```c
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+
+int main(void) {
+    int ouvinte = socket(AF_UNIX, SOCK_STREAM, 0);               // ① AF_UNIX
+    if (ouvinte == -1) { perror("socket"); return 1; }
+
+    struct sockaddr_un end = {0};                                // ② o endereço
+    end.sun_family = AF_UNIX;
+    strcpy(end.sun_path, "/tmp/conversa.sock");                  //    é um caminho
+
+    unlink(end.sun_path);                                        // ③ apaga o antigo
+    if (bind(ouvinte, (struct sockaddr *)&end, sizeof end) == -1) {
+        perror("bind");
+        return 1;
+    }
+    if (listen(ouvinte, 5) == -1) { perror("listen"); return 1; }
+    printf("[servidor] esperando em %s\n", end.sun_path);
+    fflush(stdout);
+
+    int cliente = accept(ouvinte, NULL, NULL);                   // ④ igual ao TCP
+    if (cliente == -1) { perror("accept"); return 1; }
+
+    char buf[128];
+    ssize_t n = recv(cliente, buf, sizeof buf, 0);
+    if (n > 0) {
+        printf("[servidor] recebi: %.*s\n", (int)n, buf);
+        send(cliente, "recebido", 8, 0);
+    }
+
+    close(cliente);
+    close(ouvinte);
+    unlink(end.sun_path);                                        // ⑤ limpa
+    return 0;
+}
+```
+
+- **①** `AF_UNIX` no lugar de `AF_INET`.
+- **②** O `struct sockaddr_un` vem de `<sys/un.h>` e guarda o caminho. Não há porta nem `htons`.
+- **③** O `bind` **cria** esse arquivo e falha se ele já existir. Por isso se apaga o que sobrou da última execução.
+- **④** Daqui em diante, tudo igual ao TCP.
+- **⑤** O arquivo não some sozinho ao fechar o socket.
+
+`cliente.c`:
+
+```c
+#include <stdio.h>
+#include <string.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <sys/un.h>
+
+int main(void) {
+    int s = socket(AF_UNIX, SOCK_STREAM, 0);
+    if (s == -1) { perror("socket"); return 1; }
+
+    struct sockaddr_un end = {0};
+    end.sun_family = AF_UNIX;
+    strcpy(end.sun_path, "/tmp/conversa.sock");                  // o mesmo caminho
+
+    if (connect(s, (struct sockaddr *)&end, sizeof end) == -1) {
+        perror("connect");
+        return 1;
+    }
+
+    send(s, "ola, vizinho", 12, 0);
+
+    char buf[128];
+    ssize_t n = recv(s, buf, sizeof buf, 0);
+    if (n > 0) printf("[cliente] resposta: %.*s\n", (int)n, buf);
+
+    close(s);
+    return 0;
+}
+```
+
+Em dois terminais, com o servidor primeiro:
+
+```
+terminal 1                                      terminal 2
+[servidor] esperando em /tmp/conversa.sock
+[servidor] recebi: ola, vizinho                 [cliente] resposta: recebido
+```
+
+Enquanto o servidor roda, o arquivo aparece no `ls -l` com a letra **`s`**, de socket:
+
+```
+srwxr-xr-x ... /tmp/conversa.sock
+```
+
+Ele é só o **ponto de encontro**: os dados passam pela memória do kernel e nunca são gravados no disco.
+
+**Por que não usar TCP em `127.0.0.1`?** Funciona, mas o socket Unix é um pouco mais rápido, não ocupa porta, não pode ser acessado de fora e usa **permissões de arquivo** para decidir quem conecta. É por isso que o acesso ao Docker se controla pelas permissões de `/var/run/docker.sock`.
+
+## 6.2 `socketpair`: um pipe de mão dupla
+
+| Função | O que faz | Sintaxe | Retorna |
+|---|---|---|---|
+| **`socketpair`** | cria dois sockets Unix já conectados | `int s[2]; socketpair(AF_UNIX, SOCK_STREAM, 0, s);` | `0`, ou `-1` |
+
+Serve para pai e filho, como o `pipe`, mas cada ponta **lê e escreve**. Não precisa de endereço, `bind` nem `accept`:
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <sys/socket.h>
+#include <sys/wait.h>
+
+int main(void) {
+    int s[2];
+    if (socketpair(AF_UNIX, SOCK_STREAM, 0, s) == -1) { perror("socketpair"); return 1; }
+
+    pid_t pid = fork();
+    if (pid == -1) { perror("fork"); return 1; }
+
+    char buf[64];
+    if (pid == 0) {                                   // FILHO: usa s[1]
+        close(s[0]);
+        ssize_t n = read(s[1], buf, sizeof buf);
+        printf("[filho] recebi: %.*s\n", (int)n, buf);
+        fflush(stdout);
+        write(s[1], "tudo certo", 10);                // responde pelo MESMO canal
+        _exit(0);
+    }
+
+    close(s[1]);                                      // PAI: usa s[0]
+    write(s[0], "tudo bem?", 9);
+    ssize_t n = read(s[0], buf, sizeof buf);
+    printf("[pai]   recebi: %.*s\n", (int)n, buf);
+    close(s[0]);
+    waitpid(pid, NULL, 0);
+    return 0;
+}
+```
+
+```
+[filho] recebi: tudo bem?
+[pai]   recebi: tudo certo
+```
+
+Com `pipe`, essa conversa precisaria de **dois** canos, um para cada sentido.
+
+## 6.3 UDP: mensagens sem conexão
+
+Sem conexão, não há `listen`, `accept` nem `connect`. Cada envio leva o endereço do destino:
+
+| Função | O que faz | Sintaxe |
+|---|---|---|
+| **`sendto`** | envia uma mensagem para um endereço | `sendto(s, buf, n, 0, (struct sockaddr *)&end, sizeof end);` |
+| **`recvfrom`** | recebe uma mensagem | `recvfrom(s, buf, sizeof buf, 0, NULL, NULL);` |
+
+As duas retornam a quantidade de bytes, ou `-1`. Para ficar curto, o exemplo tem os dois lados no mesmo programa:
+
+```c
+#include <stdio.h>
+#include <unistd.h>
+#include <arpa/inet.h>
+#include <sys/socket.h>
+
+int main(void) {
+    struct sockaddr_in end = {0};
+    end.sin_family = AF_INET;
+    end.sin_port = htons(9090);
+    end.sin_addr.s_addr = htonl(INADDR_LOOPBACK);
+
+    int receptor = socket(AF_INET, SOCK_DGRAM, 0);               // ① SOCK_DGRAM = UDP
+    if (receptor == -1) { perror("socket"); return 1; }
+    if (bind(receptor, (struct sockaddr *)&end, sizeof end) == -1) {
+        perror("bind");
+        return 1;
+    }
+
+    int emissor = socket(AF_INET, SOCK_DGRAM, 0);
+    if (emissor == -1) { perror("socket"); return 1; }
+    sendto(emissor, "ola", 3, 0, (struct sockaddr *)&end, sizeof end);     // ②
+    sendto(emissor, "tudo bem?", 9, 0, (struct sockaddr *)&end, sizeof end);
+
+    char buf[64];
+    for (int i = 0; i < 2; i++) {
+        ssize_t n = recvfrom(receptor, buf, sizeof buf, 0, NULL, NULL);    // ③
+        printf("recebi %zd bytes: %.*s\n", n, (int)n, buf);
+    }
+
+    close(emissor);
+    close(receptor);
+    return 0;
+}
+```
+
+- **①** `SOCK_DGRAM` no lugar de `SOCK_STREAM`. Só quem recebe precisa do `bind`.
+- **②** Duas mensagens, cada uma com o destino.
+- **③** Cada `recvfrom` traz **uma** mensagem. Os dois últimos argumentos serviriam para saber quem enviou.
+
+```
+recebi 3 bytes: ola
+recebi 9 bytes: tudo bem?
+```
+
+Compare com a seção 2.2: no pipe e no TCP as mensagens podem chegar emendadas; no UDP, **cada uma chega separada**. O preço é que, na rede, uma delas pode se perder, e ninguém avisa.
+
+---
+
+# 🧯 7. Erros comuns
 
 | Erro | Efeito | Correção |
 |---|---|---|
@@ -463,6 +742,8 @@ $ ./servidor
 | Esquecer o `htons` | a porta aberta é outra | `htons(porta)` |
 | *Address already in use* | a porta ainda está reservada | `SO_REUSEADDR` |
 | *Connection refused* | não há servidor nessa porta | iniciar o servidor antes |
+| *Address already in use* no socket Unix | o arquivo da execução anterior ficou lá | `unlink(caminho)` antes do `bind` |
+| `connect`: *No such file or directory* | o servidor Unix não está rodando | iniciar o servidor antes |
 | Usar o `ouvinte` no `recv` | erro | usar o socket devolvido pelo `accept` |
 | Programa morre ao enviar | o outro lado fechou (`SIGPIPE`) | `signal(SIGPIPE, SIG_IGN);` |
 
@@ -474,7 +755,9 @@ $ ./servidor
 - `read` devolve **`0`** só quando **todas** as pontas de escrita foram fechadas
 - Pipe e TCP são **fluxos de bytes**: não separam mensagens
 - **`|` do shell** = `pipe` + `dup2` + `exec`; **`popen`** é o atalho; **FIFO** é um pipe com nome
-- **Socket**: conexão de mão dupla, na mesma máquina ou pela rede; endereço = IP + porta
+- **Socket**: canal de mão dupla. **Nem todo socket é de rede:** `AF_INET` usa IP + porta; `AF_UNIX` usa um caminho e só funciona na mesma máquina
+- **`SOCK_STREAM`** (TCP): com conexão, tudo chega em ordem; **`SOCK_DGRAM`** (UDP): sem conexão, mensagens separadas que podem se perder
+- **Qual usar:** pai e filho → pipe; programas na mesma máquina → socket Unix; outra máquina → TCP
 - **Servidor:** `socket` → `bind` → `listen` → `accept` → `recv`/`send` → `close`
 - **Cliente:** `socket` → `connect` → `send`/`recv` → `close`
 - **`accept`** devolve um socket **novo** para cada cliente
@@ -488,6 +771,10 @@ $ ./servidor
 - [[Processos em C]] — `fork`, `exec` e a memória separada
 - [[Sinais em C]] — o `SIGPIPE`
 - [[Threads em C (pthreads)]] — atender vários clientes
+- [[Arquivos]] — a teoria dos pipes, na seção "Pipes"
+- [[Race Condition]] — o que é IPC e as questões que ele resolve
+- [[Protocolos e Portas de Comunicação]] e [[Camada de Transporte - 4]] — portas, TCP e UDP
+- [[O Modelo Cliente-Servidor]] — clientes e servidores como processos
 - [[Socket]] e [[Sockets e o Pacote net]] — o mesmo conceito no Nginx e em Go
 - [[TCP-IP]], [[Fundamentos do Modelo OSI]] e [[Redes Ponto a Ponto e Cliente Servidor]] — a teoria de redes
 - [[Servidores Single Threaded, Multi Threaded e Orientado a eventos]] — arquiteturas de servidor
