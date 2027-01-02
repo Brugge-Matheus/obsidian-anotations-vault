@@ -8,17 +8,37 @@
         "type": "tabs",
         "children": [
           {
-            "id": "503d5aef98167ae8",
+            "id": "6f404cfa381a6275",
             "type": "leaf",
             "state": {
               "type": "markdown",
               "state": {
-                "file": "C/MOC - C.md",
+                "file": "Nginx/Fundamentos/Socket.md",
                 "mode": "source",
-                "source": false
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
               },
               "icon": "lucide-file",
-              "title": "MOC - C"
+              "title": "Socket"
+            }
+          },
+          {
+            "id": "7770d0a4935780b2",
+            "type": "leaf",
+            "state": {
+              "type": "markdown",
+              "state": {
+                "file": "Redes/Protocolos/Protocolos e Portas de Comunicação.md",
+                "mode": "source",
+                "source": false,
+                "backlinks": null,
+                "propertiesDisplay": null,
+                "inlineTitle": null
+              },
+              "icon": "lucide-file",
+              "title": "Protocolos e Portas de Comunicação"
             }
           }
         ]
@@ -42,7 +62,7 @@
               "state": {
                 "sortOrder": "alphabetical",
                 "autoReveal": true,
-                "showSearch": false,
+                "showSearch": true,
                 "searchQuery": ""
               },
               "icon": "lucide-folder-closed",
@@ -55,7 +75,7 @@
             "state": {
               "type": "search",
               "state": {
-                "query": "tag:#sistemas-operacionais",
+                "query": "",
                 "matchingCase": false,
                 "explainSearch": false,
                 "collapseAll": false,
@@ -194,8 +214,19 @@
       "obsidian-excalidraw-plugin:New drawing": false
     }
   },
-  "active": "503d5aef98167ae8",
+  "active": "6f404cfa381a6275",
   "lastOpenFiles": [
+    "Sistemas Operacionais/Processos e Threads/Race Condition.md",
+    "Redes/Protocolos/Protocolos e Portas de Comunicação.md",
+    "Nginx/Fundamentos/Socket.md",
+    "Sistemas Operacionais/Conceitos Fundamentais/Arquivos.md",
+    "C/08 - C e o Sistema Operacional/Pipes e Sockets em C.md",
+    "Sistemas Operacionais/Processos e Threads/Troca de Mensagens.md",
+    "Sistemas Operacionais/MOC - Sistemas Operacionais.md",
+    "Redes/Modelo OSI/Fundamentos do Modelo OSI.md",
+    "Redes/TCP-IP/TCP-IP.md",
+    "C/08 - C e o Sistema Operacional/Processos em C.md",
+    "C/MOC - C.md",
     "Sistemas Operacionais/Gerenciamento de Memória/Paginação.md",
     "Protocolos de Hardware/Prática/Comparativo e Escolha do Protocolo.md",
     "Protocolos de Hardware/Protocolos/CAN.md",
@@ -213,19 +244,8 @@
     "Excalidraw/Drawing 2026-10-29 10.11.38.excalidraw.md",
     "C/08 - C e o Sistema Operacional/Threads em C (pthreads).md",
     "C/08 - C e o Sistema Operacional/Sinais em C.md",
-    "C/08 - C e o Sistema Operacional/Processos em C.md",
-    "C/08 - C e o Sistema Operacional/Pipes e Sockets em C.md",
     "C/08 - C e o Sistema Operacional/Chamadas de Sistema em C.md",
     "C/05 - Tipos Compostos/Unions em C.md",
-    "C/05 - Tipos Compostos/Structs em C.md",
-    "C/05 - Tipos Compostos/Operações com Bits em C.md",
-    "C/05 - Tipos Compostos/Enums e typedef em C.md",
-    "C/05 - Tipos Compostos/Campos de Bits e Máscaras em C.md",
-    "C/05 - Tipos Compostos/Alinhamento e Padding em C.md",
-    "C/07 - Biblioteca Padrão e IO/stdlib e Utilitários em C.md",
-    "C/07 - Biblioteca Padrão e IO/Tratamento de Erros em C.md",
-    "C/07 - Biblioteca Padrão e IO/Entrada e Saída (stdio) em C.md",
-    "C/07 - Biblioteca Padrão e IO/Arquivos em C.md",
     "C/10 - Ferramentas e Depuração",
     "C/09 - C por Dentro",
     "C/08 - C e o Sistema Operacional",

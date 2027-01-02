@@ -280,12 +280,12 @@ echo "dados" > /tmp/meu_pipe & # processo A escreve
 cat /tmp/meu_pipe              # processo B lê
 ```
 
-|  | Pipe Anônimo | Pipe Nomeado (FIFO) |
-| --- | --- | --- |
-| **Onde existe** | Só na memória | No sistema de arquivos |
-| **Quem pode usar** | Processos relacionados | Qualquer processo |
-| **Persiste** | Não | Sim (até ser deletado) |
-| **Criação** | `pipe()` | `mkfifo()` |
+|                    | Pipe Anônimo           | Pipe Nomeado (FIFO)    |
+| ------------------ | ---------------------- | ---------------------- |
+| **Onde existe**    | Só na memória          | No sistema de arquivos |
+| **Quem pode usar** | Processos relacionados | Qualquer processo      |
+| **Persiste**       | Não                    | Sim (até ser deletado) |
+| **Criação**        | `pipe()`               | `mkfifo()`             |
 
 ---
 
